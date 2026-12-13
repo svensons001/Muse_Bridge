@@ -1,0 +1,68 @@
+package org.openclaw.musebridge
+
+import android.content.Context
+import org.json.JSONObject
+
+/** Persists only an E2E-encrypted reply envelope while delivery/ack is pending. */
+internal class RelayBridgeJournal(context: Context) {
+    data class PendingReply(
+        val requestEnvelopeId: String,
+        val requestId: String,
+        val responseEnvelope: RelayCrypto.Envelope,
+    )
+
+    private val prefs = context.getSharedPreferences("muse_relay_journal", Context.MODE_PRIVATE)
+    private val secretBox = BridgeSecretBox()
+
+    @Synchronized
+    fun save(pending: PendingReply) {
+        val plaintext = JSONObject()
+            .put("requestEnvelopeId", pending.requestEnvelopeId)
+            .put("requestId", pending.requestId)
+            .put("responseEnvelope", pending.responseEnvelope.toJson())
+            .toString().toByteArray(Charsets.UTF_8)
+        val encrypted = secretBox.encrypt(plaintext, "relay-pending-v1".toByteArray())
+        check(prefs.edit()
+            .putString("iv", java.util.Base64.getEncoder().encodeToString(encrypted.first))
+            .putString("ciphertext", java.util.Base64.getEncoder().encodeToString(encrypted.second))
+            .commit()) { "Could not persist pending relay reply" }
+    }
+
+    @Synchronized
+    fun load(): PendingReply? {
+        val iv = prefs.getString("iv", null)
+        val ciphertext = prefs.getString("ciphertext", null)
+        if (iv == null && ciphertext == null) return null
+        require(iv != null && ciphertext != null) { "Pending relay reply is incomplete" }
+        val plaintext = secretBox.decrypt(
+            java.util.Base64.getDecoder().decode(iv),
+            java.util.Base64.getDecoder().decode(ciphertext),
+            "relay-pending-v1".toByteArray()
+        )
+        val json = JSONObject(String(plaintext, Charsets.UTF_8))
+        return PendingReply(
+            requestEnvelopeId = json.getString("requestEnvelopeId"),
+            requestId = json.getString("requestId"),
+            responseEnvelope = RelayCrypto.Envelope.fromJson(json.getJSONObject("responseEnvelope")),
+        )
+    }
+
+    @Synchronized
+    fun clear() { check(prefs.edit().clear().commit()) { "Could not clear pending relay reply" } }
+}
+
+/** App-private replay marker; stores IDs only, never message text. */
+internal class RelayRequestReplayStore(context: Context) {
+    private val prefs = context.getSharedPreferences("muse_relay_replay", Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun contains(requestId: String): Boolean = prefs.getStringSet("processed", emptySet()).orEmpty().contains(requestId)
+
+    @Synchronized
+    fun markProcessed(requestId: String) {
+        val values = prefs.getStringSet("processed", emptySet()).orEmpty().toMutableSet()
+        values.add(requestId)
+        val bounded = values.toList().takeLast(256).toSet()
+        check(prefs.edit().putStringSet("processed", bounded).commit()) { "Could not persist request replay marker" }
+    }
+}

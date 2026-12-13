@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Muse Bridge</string>
+    <string name="muse_accessibility_description">Ermöglicht Muse Bridge, nach deiner ausdrücklichen Aktion ausschließlich die neueste Antwort in der geöffneten Muse-App zu lesen.</string>
+    <string name="shortcut_open_chat">Muse Bridge öffnen</string>
+</resources>

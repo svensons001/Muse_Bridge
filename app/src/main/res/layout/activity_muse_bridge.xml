@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/museBridgeRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@color/oc_black">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:contentDescription="Muse Bridge"
+            android:src="@drawable/muse_bridge_logo" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Muse Bridge"
+            android:textColor="@color/oc_text"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Verbindet OpenClaw schrittweise mit der Muse-App auf diesem Handy. Der aktuelle Prototyp liest nur die neueste Antwort und nur nach deinem Knopfdruck."
+            android:textColor="@color/oc_text_muted"
+            android:textSize="15sp"
+            android:lineSpacingExtra="4dp" />
+
+        <TextView
+            android:id="@+id/museBridgeStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Accessibility-Zugriff noch nicht geprüft."
+            android:textColor="@color/oc_text"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/enableMuseAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Muse-Zugriff einrichten"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/openMuse"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Muse öffnen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/readMuseAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Neueste Muse-Antwort lesen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="Relay-Pairing (Vorbereitung)"
+            android:textColor="@color/oc_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/relayIdentityId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Noch keine Geräte-ID erzeugt."
+            android:textColor="@color/oc_text_muted"
+            android:textIsSelectable="true"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/createRelayIdentity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Handy-Identität erzeugen / anzeigen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <EditText
+            android:id="@+id/phonePublicKey"
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:hint="Öffentlicher Handy-Schlüssel"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:textColor="@color/oc_text"
+            android:textColorHint="@color/oc_text_muted"
+            android:background="@drawable/bg_chat_log"
+            android:padding="10dp"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/copyPhonePublicKey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Öffentlichen Schlüssel kopieren"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <EditText
+            android:id="@+id/relayUrl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Relay HTTPS-URL"
+            android:inputType="textUri"
+            android:textColor="@color/oc_text"
+            android:textColorHint="@color/oc_text_muted" />
+
+        <EditText
+            android:id="@+id/relayToken"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Geräte-spezifisches Relay-Token"
+            android:inputType="textPassword|textNoSuggestions"
+            android:textColor="@color/oc_text"
+            android:textColorHint="@color/oc_text_muted" />
+
+        <EditText
+            android:id="@+id/openClawPublicKey"
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:hint="Öffentlicher OpenClaw-Schlüssel"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:textColor="@color/oc_text"
+            android:textColorHint="@color/oc_text_muted"
+            android:background="@drawable/bg_chat_log"
+            android:padding="10dp"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/saveRelayConfig"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Pairing-Konfiguration verschlüsselt speichern"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/startRelayBridge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Relay-Verbindung starten"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/stopRelayBridge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Relay-Verbindung stoppen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Start erfordert die manuell aktivierte Muse-Accessibility und Benachrichtigungsfreigabe. Remote-Prompts werden nur mit Muse im Vordergrund verarbeitet. Stoppen beendet den Poller."
+            android:textColor="@color/oc_text_muted"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/museAnswer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:padding="12dp"
+            android:background="@drawable/bg_chat_log"
+            android:textColor="@color/oc_text"
+            android:textIsSelectable="true"
+            android:textSize="15sp" />
+    </LinearLayout>
+</ScrollView>

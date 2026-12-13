@@ -1,0 +1,10 @@
+<resources>
+    <color name="oc_black">#080808</color>
+    <color name="oc_surface">#141414</color>
+    <color name="oc_divider">#2A2A2A</color>
+    <color name="oc_red">#E53935</color>
+    <color name="oc_red_dark">#A51D24</color>
+    <color name="oc_red_soft">#FF8A80</color>
+    <color name="oc_text">#F5F5F5</color>
+    <color name="oc_text_muted">#A9A9A9</color>
+</resources>

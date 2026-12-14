@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.MuseBridge" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/oc_black</item>
+        <item name="android:navigationBarColor">@color/oc_black</item>
+        <item name="android:windowBackground">@color/oc_black</item>
+        <item name="colorAccent">@color/oc_red</item>
+        <item name="android:colorAccent">@color/oc_red</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

@@ -183,7 +183,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Start erfordert die manuell aktivierte Muse-Accessibility und Benachrichtigungsfreigabe. Remote-Prompts werden nur mit Muse im Vordergrund verarbeitet. Stoppen beendet den Poller."
+            android:text="Start erfordert Muse-Accessibility und Benachrichtigungsfreigabe. Remote-Prompts sind derzeit deaktiviert und werden ohne Ausführung verworfen. Stoppen beendet den Poller."
             android:textColor="@color/oc_text_muted"
             android:textSize="12sp" />
 

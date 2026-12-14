@@ -15,7 +15,7 @@
 2. The user enables Accessibility in Android Settings and starts the foreground relay service in Muse Bridge.
 3. The phone polls the separately deployed HTTPS relay for opaque encrypted envelopes.
 4. The client authenticates and validates an envelope before any Muse interaction. It records an at-most-once replay marker before submitting a prompt.
-5. On a valid remote request, the poller stops without acknowledging it or submitting a prompt. No answer is read.
+5. Valid remote requests are acknowledged and discarded without submitting a prompt or reading an answer.
 6. Encrypted reply delivery remains available for previously journaled replies; expired replies are discarded after acknowledgement.
 
 ## Fail-closed behavior

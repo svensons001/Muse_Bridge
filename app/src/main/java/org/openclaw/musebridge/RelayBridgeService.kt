@@ -165,8 +165,8 @@ class RelayBridgeService : Service() {
             return
         }
         if (!MuseAccessibilityService.REMOTE_AUTOMATION_AVAILABLE) {
-            publishStatus("Muse-Fernsteuerung ist bis zur sicheren Antwortzuordnung deaktiviert; Anfrage bleibt im Relay.")
-            stopSelf()
+            client.acknowledge(phoneId, listOf(envelope.id))
+            publishStatus("Muse-Fernsteuerung ist deaktiviert; Anfrage wurde ohne Ausführung verworfen.")
             return
         }
         // Persist before touching Muse so queue redelivery cannot send the prompt twice after a crash.

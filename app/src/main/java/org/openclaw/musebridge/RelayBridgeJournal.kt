@@ -57,6 +57,7 @@ internal class RelayRequestReplayStore(context: Context) {
 
     @Synchronized
     fun markProcessed(requestId: String, now: Long = System.currentTimeMillis()): Boolean {
+        check(now >= prefs.getLong("last_checked", 0L)) { "Clock moved backwards" }
         val stored = JSONObject(prefs.getString("processed_v2", "{}")!!)
         val values = mutableMapOf<String, Long>()
         for (key in stored.keys()) values[key] = stored.getLong(key)
@@ -66,7 +67,8 @@ internal class RelayRequestReplayStore(context: Context) {
         val added = ReplayMarkers.add(values, requestId, now)
         val encoded = JSONObject()
         values.forEach { (id, expiry) -> encoded.put(id, expiry) }
-        check(prefs.edit().putString("processed_v2", encoded.toString()).remove("processed").commit()) {
+        check(prefs.edit().putString("processed_v2", encoded.toString())
+            .putLong("last_checked", now).remove("processed").commit()) {
             "Could not persist request replay marker"
         }
         return added

@@ -1,7 +1,6 @@
 package org.openclaw.musebridge
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,6 +16,7 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.io.IOException
 import java.net.ConnectException
@@ -43,6 +43,7 @@ class RelayBridgeService : Service() {
     private val stopping = AtomicBoolean(false)
     private val workerStarted = AtomicBoolean(false)
     @Volatile private var startupAllowed = true
+    @Volatile private var client: RelayHttpClient? = null
     private val identityStore by lazy { RelayIdentityStore(applicationContext) }
     private val configStore by lazy { RelayPhoneConfigStore(applicationContext) }
     private val journal by lazy { RelayBridgeJournal(applicationContext) }
@@ -73,8 +74,7 @@ class RelayBridgeService : Service() {
         }
         startForeground(NOTIFICATION_ID, notification("Relay wartet auf verschlüsselte Anfragen"))
         val filter = IntentFilter(MuseAccessibilityService.ACTION_REMOTE_RESULT)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(accessibilityResults, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(accessibilityResults, filter)
+        ContextCompat.registerReceiver(this, accessibilityResults, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -96,6 +96,10 @@ class RelayBridgeService : Service() {
             val openClawId = RelayCrypto.endpointId(openClawPublicKey)
             require(openClawId != phoneId) { "Peer identities must differ" }
             val client = RelayHttpClient(config.relayUrl, config.relayToken)
+            synchronized(this) {
+                if (stopping.get()) return
+                this.client = client
+            }
             updateNotification("Relay aktiv · Muse muss im Vordergrund sein")
             publishStatus("Relay aktiv. Warte auf eine autorisierte OpenClaw-Anfrage.")
 
@@ -160,12 +164,16 @@ class RelayBridgeService : Service() {
             client.acknowledge(phoneId, listOf(envelope.id))
             return
         }
-        if (replay.contains(requestId)) {
-            client.acknowledge(phoneId, listOf(envelope.id))
+        if (!MuseAccessibilityService.REMOTE_AUTOMATION_AVAILABLE) {
+            publishStatus("Muse-Fernsteuerung ist bis zur sicheren Antwortzuordnung deaktiviert; Anfrage bleibt im Relay.")
+            stopSelf()
             return
         }
         // Persist before touching Muse so queue redelivery cannot send the prompt twice after a crash.
-        replay.markProcessed(requestId)
+        if (!replay.markProcessed(requestId)) {
+            client.acknowledge(phoneId, listOf(envelope.id))
+            return
+        }
         val answer = requestMuse(requestId, prompt) ?: run {
             client.acknowledge(phoneId, listOf(envelope.id))
             publishStatus("Muse-Anfrage konnte nicht bestätigt werden; nicht erneut gesendet.")
@@ -194,7 +202,7 @@ class RelayBridgeService : Service() {
             .putExtra(MuseAccessibilityService.EXTRA_REQUEST_ID, requestId)
             .putExtra(MuseAccessibilityService.EXTRA_PROMPT, prompt))
         return try {
-            if (!latch.await(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)) null
+            if (!latch.await(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS) || stopping.get()) null
             else activeAnswer?.takeIf { activeError == null && it.isNotBlank() }
         } finally {
             activeRequestId = null
@@ -206,9 +214,14 @@ class RelayBridgeService : Service() {
 
     private fun deliverPending(client: RelayHttpClient, phoneId: String) {
         val pending = journal.load() ?: return
+        if (pending.responseEnvelope.expiresAt <= System.currentTimeMillis()) {
+            client.acknowledge(phoneId, listOf(pending.requestEnvelopeId))
+            journal.clear()
+            publishStatus("Ausstehende Antwort ist abgelaufen und wurde verworfen.")
+            return
+        }
         client.postEnvelope(pending.responseEnvelope)
         client.acknowledge(phoneId, listOf(pending.requestEnvelopeId))
-        replay.markProcessed(pending.requestId)
         journal.clear()
     }
 
@@ -250,10 +263,19 @@ class RelayBridgeService : Service() {
     }
 
     override fun onDestroy() {
-        stopping.set(true)
+        synchronized(this) {
+            stopping.set(true)
+            client?.cancel()
+        }
+        activeLatch?.countDown()
         worker.shutdownNow()
         runCatching { unregisterReceiver(accessibilityResults) }
         super.onDestroy()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        publishStatus("Relay wurde wegen des Android-Zeitlimits gestoppt.")
+        stopSelf()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

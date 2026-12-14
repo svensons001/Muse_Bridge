@@ -56,13 +56,32 @@ internal class RelayRequestReplayStore(context: Context) {
     private val prefs = context.getSharedPreferences("muse_relay_replay", Context.MODE_PRIVATE)
 
     @Synchronized
-    fun contains(requestId: String): Boolean = prefs.getStringSet("processed", emptySet()).orEmpty().contains(requestId)
+    fun markProcessed(requestId: String, now: Long = System.currentTimeMillis()): Boolean {
+        val stored = JSONObject(prefs.getString("processed_v2", "{}")!!)
+        val values = mutableMapOf<String, Long>()
+        for (key in stored.keys()) values[key] = stored.getLong(key)
+        prefs.getStringSet("processed", emptySet()).orEmpty().forEach {
+            values[it] = maxOf(values[it] ?: 0L, now + ReplayMarkers.RETENTION_MS)
+        }
+        val added = ReplayMarkers.add(values, requestId, now)
+        val encoded = JSONObject()
+        values.forEach { (id, expiry) -> encoded.put(id, expiry) }
+        check(prefs.edit().putString("processed_v2", encoded.toString()).remove("processed").commit()) {
+            "Could not persist request replay marker"
+        }
+        return added
+    }
+}
 
-    @Synchronized
-    fun markProcessed(requestId: String) {
-        val values = prefs.getStringSet("processed", emptySet()).orEmpty().toMutableSet()
-        values.add(requestId)
-        val bounded = values.toList().takeLast(256).toSet()
-        check(prefs.edit().putStringSet("processed", bounded).commit()) { "Could not persist request replay marker" }
+internal object ReplayMarkers {
+    const val RETENTION_MS = 7L * 24 * 60 * 60 * 1000 + 5 * 60 * 1000
+    private const val CAPACITY = 4096
+
+    fun add(values: MutableMap<String, Long>, requestId: String, now: Long): Boolean {
+        values.entries.removeAll { it.value <= now }
+        if (values.containsKey(requestId)) return false
+        check(values.size < CAPACITY) { "Replay protection capacity reached" }
+        values[requestId] = Math.addExact(now, RETENTION_MS)
+        return true
     }
 }

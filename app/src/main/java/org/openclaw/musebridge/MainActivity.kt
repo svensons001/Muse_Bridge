@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.readMuseAnswer).setOnClickListener {
             findViewById<TextView>(R.id.museBridgeStatus).text = "Muse-Antwort wird nach deiner Aktion gelesen …"
             sendBroadcast(Intent(MuseAccessibilityService.ACTION_READ_LATEST).setPackage(packageName))
+            packageManager.getLaunchIntentForPackage("com.facebook.aura")?.let { startActivity(it) }
         }
 
         findViewById<com.google.android.material.button.MaterialButton>(R.id.createRelayIdentity).setOnClickListener {
@@ -88,11 +89,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.saveRelayConfig).setOnClickListener {
             runCatching {
                 val identity = identityStore.getOrCreate()
-                val old = configStore.load()
                 val tokenField = findViewById<EditText>(R.id.relayToken).text.toString()
                 val config = RelayPhoneConfig(
                     relayUrl = findViewById<EditText>(R.id.relayUrl).text.toString().trim(),
-                    relayToken = tokenField.ifBlank { old?.relayToken ?: "" },
+                    relayToken = tokenField.ifBlank { configStore.load()?.relayToken ?: "" },
                     openClawPublicKeyPem = findViewById<EditText>(R.id.openClawPublicKey).text.toString().trim(),
                 )
                 configStore.save(config)
@@ -122,8 +122,8 @@ class MainActivity : AppCompatActivity() {
             setStatus("Relay wurde gestoppt.")
         }
 
-        registerReceiver(museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), Context.RECEIVER_NOT_EXPORTED)
-        registerReceiver(relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), Context.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     private fun startRelayBridge() {

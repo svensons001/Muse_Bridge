@@ -58,4 +58,9 @@ set -- \
         "$@"
 
 # Pass JVM options as literal args to avoid CI (e.g. CodeQL) mis-parsing variable expansion
-exec "$JAVA_HOME/bin/java" -Xmx64m -Xms64m $JAVA_OPTS $GRADLE_OPTS "$@"
+if [ -n "$JAVA_HOME" ]; then
+    JAVACMD="$JAVA_HOME/bin/java"
+else
+    JAVACMD=java
+fi
+exec "$JAVACMD" -Xmx64m -Xms64m $JAVA_OPTS $GRADLE_OPTS "$@"

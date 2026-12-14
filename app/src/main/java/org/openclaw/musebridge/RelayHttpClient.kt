@@ -16,6 +16,8 @@ class RelayHttpClient(
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
     private val baseUrl = relayUrl.trimEnd('/')
+    private var cancelled = false
+    private var activeConnection: HttpURLConnection? = null
 
     init {
         val parsed = URL(baseUrl)
@@ -33,7 +35,7 @@ class RelayHttpClient(
         require(recipientId.matches(Regex("[a-f0-9]{24}"))) { "Invalid endpoint id" }
         require(waitMs in 0..25_000) { "Invalid long-poll duration" }
         val query = buildString {
-            append("?limit=50&waitMs=").append(waitMs)
+            append("?limit=1&waitMs=").append(waitMs)
             if (!after.isNullOrBlank()) append("&after=").append(java.net.URLEncoder.encode(after, Charsets.UTF_8.name()))
         }
         val response = request("/v1/inbox/$recipientId$query", "GET", readTimeoutMs = waitMs + 7_000)
@@ -47,8 +49,19 @@ class RelayHttpClient(
         request("/v1/inbox/$recipientId/ack", "POST", JSONObject().put("ids", JSONArray(ids)).toString(), readTimeoutMs = 15_000)
     }
 
+    @Synchronized
+    fun cancel() {
+        cancelled = true
+        activeConnection?.disconnect()
+    }
+
     private fun request(path: String, method: String, body: String? = null, readTimeoutMs: Int): JSONObject {
-        val connection = connectionFactory(URL(baseUrl + path)).apply {
+        val connection = synchronized(this) {
+            check(!cancelled) { "Relay client stopped" }
+            connectionFactory(URL(baseUrl + path)).also { activeConnection = it }
+        }
+        try {
+            connection.apply {
             requestMethod = method
             connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs
@@ -60,8 +73,7 @@ class RelayHttpClient(
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
-        }
-        try {
+            }
             if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
@@ -82,6 +94,9 @@ class RelayHttpClient(
             return if (text.isBlank()) JSONObject() else JSONObject(text)
         } finally {
             connection.disconnect()
+            synchronized(this) {
+                if (activeConnection === connection) activeConnection = null
+            }
         }
     }
 }

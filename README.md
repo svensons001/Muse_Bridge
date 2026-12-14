@@ -9,14 +9,14 @@ The app is an early prototype. It is not a production-ready or officially suppor
 - Creates a per-installation RSA identity and encrypts its private material and relay configuration at rest with Android Keystore-backed AES-GCM.
 - Uses an HTTPS-only relay client with a device-scoped bearer credential. Relay messages are signed and end-to-end encrypted; the relay handles opaque envelopes.
 - Runs only after the user starts the visible foreground service and opts into the app's Android Accessibility service.
-- Targets the Muse app package only. It submits a request only when Muse is foregrounded and the expected composer/send controls are unambiguous; otherwise it fails closed.
-- Reads only the latest assistant-answer view, then encrypts and returns the response through the paired relay.
+- A one-shot local read targets a unique visible latest-answer view after Muse is foregrounded.
+- Remote Muse submission and response forwarding are disabled until conversation identity and completion can be verified reliably.
 
 The Android Accessibility service must be enabled manually in Android Settings. Android 13+ also requires notification permission for the foreground service. The user can stop relay polling from the app.
 
 ## Status and limitations
 
-The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, replay protection, and status-only network diagnostics. A complete live OpenClaw → phone → Muse → OpenClaw round trip is **not yet verified**. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.
+The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, replay protection, and status-only network diagnostics. When a remote request arrives, the poller stops without acknowledging it; no prompt or response is sent. A complete live OpenClaw → phone → Muse → OpenClaw round trip is **not yet verified**. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.
 
 Do not put real relay tokens, private keys, production URLs, or phone identities in this repository. Configure pairing locally on the device. No relay endpoint or credential is built into the app.
 

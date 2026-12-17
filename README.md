@@ -16,7 +16,7 @@ The Android Accessibility service must be enabled manually in Android Settings. 
 
 ## Status and limitations
 
-The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, replay protection, and status-only network diagnostics. Remote requests are currently acknowledged and discarded without sending a prompt or response. A complete live OpenClaw → phone → Muse → OpenClaw round trip is **not yet verified**. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.
+The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, replay protection, and status-only network diagnostics. Remote requests are currently acknowledged and discarded without sending a prompt or response. A complete live OpenClaw â phone â Muse â OpenClaw round trip is **not yet verified**. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.
 
 Do not put real relay tokens, private keys, production URLs, or phone identities in this repository. Configure pairing locally on the device. No relay endpoint or credential is built into the app.
 
@@ -43,4 +43,4 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. A succe
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+PolyForm Noncommercial License 1.0.0; see [LICENSE](LICENSE).

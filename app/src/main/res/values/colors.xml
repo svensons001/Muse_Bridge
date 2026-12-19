@@ -1,10 +1,10 @@
 <resources>
-    <color name="oc_black">#080808</color>
-    <color name="oc_surface">#141414</color>
-    <color name="oc_divider">#2A2A2A</color>
-    <color name="oc_red">#E53935</color>
-    <color name="oc_red_dark">#A51D24</color>
-    <color name="oc_red_soft">#FF8A80</color>
-    <color name="oc_text">#F5F5F5</color>
-    <color name="oc_text_muted">#A9A9A9</color>
+    <color name="oc_black">#101820</color>
+    <color name="oc_surface">#1B2833</color>
+    <color name="oc_divider">#344653</color>
+    <color name="oc_red">#7898AD</color>
+    <color name="oc_red_dark">#496779</color>
+    <color name="oc_red_soft">#B9CCD8</color>
+    <color name="oc_text">#E7EEF2</color>
+    <color name="oc_text_muted">#A8BAC5</color>
 </resources>

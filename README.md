@@ -14,6 +14,8 @@ The app is an early prototype. It is not a production-ready or officially suppor
 
 The Android Accessibility service must be enabled manually in Android Settings. Android 13+ also requires notification permission for the foreground service. The user can stop relay polling from the app.
 
+On the first app launch, Muse Bridge requests permission to pin its icon to the home screen. Android/the launcher asks the user to confirm; if declined or unsupported, use **Zum Startbildschirm hinzufügen** in the app or add Muse Bridge from the app drawer. Android does not allow an app to place a home-screen icon silently.
+
 ## Status and limitations
 
 The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, replay protection, and status-only network diagnostics. Remote requests are currently acknowledged and discarded without sending a prompt or response. A complete live OpenClaw â phone â Muse â OpenClaw round trip is **not yet verified**. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.

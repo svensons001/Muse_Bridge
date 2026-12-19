@@ -12,7 +12,7 @@ permissions:
 jobs:
   track:
     if: github.event.created == true
-    uses: svensons001/clawsweeper-branch-issue-workflow/.github/workflows/branch-issue.yml@feature/initial-reusable-workflow
+    uses: svensons001/clawsweeper-branch-issue-workflow/.github/workflows/branch-issue.yml@main
     permissions:
       contents: read
       issues: write

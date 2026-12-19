@@ -36,6 +36,16 @@
             android:textSize="15sp"
             android:lineSpacingExtra="4dp" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/addHomeScreenShortcut"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Zum Startbildschirm hinzufügen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
         <TextView
             android:id="@+id/museBridgeStatus"
             android:layout_width="match_parent"

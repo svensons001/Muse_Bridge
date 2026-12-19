@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -21,7 +24,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
-    companion object { private const val RELAY_NOTIFICATION_PERMISSION_REQUEST = 4218 }
+    companion object {
+        private const val RELAY_NOTIFICATION_PERMISSION_REQUEST = 4218
+        private const val HOME_SHORTCUT_ID = "muse-bridge-home"
+        private const val HOME_SHORTCUT_PREFS = "launcher_shortcut"
+        private const val HOME_SHORTCUT_PROMPTED = "first_launch_prompted"
+    }
 
     private val relayStatuses = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -52,6 +60,9 @@ class MainActivity : AppCompatActivity() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.addHomeScreenShortcut).setOnClickListener {
+            requestHomeScreenShortcut(firstLaunch = false)
+        }
         findViewById<com.google.android.material.button.MaterialButton>(R.id.enableMuseAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -124,6 +135,33 @@ class MainActivity : AppCompatActivity() {
 
         ContextCompat.registerReceiver(this, museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
         ContextCompat.registerReceiver(this, relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
+        requestHomeScreenShortcut(firstLaunch = true)
+    }
+
+    private fun requestHomeScreenShortcut(firstLaunch: Boolean) {
+        val manager = getSystemService(ShortcutManager::class.java) ?: return
+        if (manager.pinnedShortcuts.any { it.id == HOME_SHORTCUT_ID }) return
+
+        val prefs = getSharedPreferences(HOME_SHORTCUT_PREFS, MODE_PRIVATE)
+        if (firstLaunch && prefs.getBoolean(HOME_SHORTCUT_PROMPTED, false)) return
+        if (!manager.isRequestPinShortcutSupported) {
+            setStatus("Der Launcher unterstützt keine direkte Homescreen-Verknüpfung. Du findest Muse Bridge in der App-Übersicht.")
+            if (firstLaunch) prefs.edit().putBoolean(HOME_SHORTCUT_PROMPTED, true).apply()
+            return
+        }
+
+        val shortcut = ShortcutInfo.Builder(this, HOME_SHORTCUT_ID)
+            .setShortLabel(getString(R.string.app_name))
+            .setLongLabel(getString(R.string.shortcut_open_chat))
+            .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+            .setIntent(Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java))
+            .build()
+        val requested = runCatching { manager.requestPinShortcut(shortcut, null) }.getOrDefault(false)
+        if (firstLaunch) prefs.edit().putBoolean(HOME_SHORTCUT_PROMPTED, true).apply()
+        setStatus(
+            if (requested) "Bitte bestätige im Launcher, Muse Bridge zum Startbildschirm hinzuzufügen."
+            else "Homescreen-Verknüpfung konnte nicht angefragt werden. Nutze den Knopf erneut oder öffne Muse Bridge aus der App-Übersicht."
+        )
     }
 
     private fun startRelayBridge() {

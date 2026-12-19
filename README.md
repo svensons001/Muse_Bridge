@@ -44,3 +44,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. A succe
 ## License
 
 PolyForm Noncommercial License 1.0.0; see [LICENSE](LICENSE).
+
+## Licensing
+
+Noncommercial use is permitted under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use requires a separate written license from Sven Hotzkow. See [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md) for how to request one; commercial use is not authorized until approval is confirmed in writing.

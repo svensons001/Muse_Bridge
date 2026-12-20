@@ -13,7 +13,7 @@ test), see **[INSTALL.md](INSTALL.md)**. Required pieces, in order:
 1. **Relay server** — [OC_CHAT_RELAY](https://github.com/svensons001/OC_CHAT_RELAY).
    Minimal Node.js 20+ service that forwards only opaque, already encrypted
    envelopes. Run it behind a TLS reverse proxy so the phone can reach it over
-   HTTPS (the verified deployment uses `relay.sven79.de`). The admin bearer
+   HTTPS (your own relay hostname; see [INSTALL.md](INSTALL.md)). The admin bearer
    token (`OC_RELAY_AUTH_TOKEN`) stays on the server; generate independent
    per-device tokens and never embed them in this repository or the APK.
 2. **OpenClaw host with the ClawMuse plugin** —

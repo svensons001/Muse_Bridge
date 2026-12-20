@@ -44,9 +44,9 @@ Related: [muse_to_clowy](https://github.com/svensons001/muse_to_clowy)
 - Uses an HTTPS-only relay client with a device-scoped bearer credential. Relay messages are signed and end-to-end encrypted; the relay handles opaque envelopes.
 - Runs only after the user starts the visible foreground service and opts into the app's Android Accessibility service.
 - A one-shot local read targets a unique visible latest-answer view after Muse is foregrounded.
-- Remote Muse submission and response forwarding are disabled until conversation identity and completion can be verified reliably.
+- Submits a remote Muse prompt and reads the correlated answer only while Muse is foregrounded with a closed keyboard and an empty composer; every ambiguous UI state fails closed (diagnostics such as `SEND_NOT_UNIQUE`, `DRAFT_PRESENT`, `WRONG_WINDOW`).
 
-The Android Accessibility service must be enabled manually in Android Settings. Android 13+ also requires notification permission for the foreground service. The user can stop relay polling from the app.
+The Android Accessibility service must be enabled manually in Android Settings. Android 13+ also requires notification permission for the foreground service. The user can stop relay polling from the app. An optional **Relay-Verbindung automatisch starten (Haken)** switch persists auto-start: with the hook set the relay service starts on every app launch; clearing it or tapping stop ends polling and disables auto-start.
 
 ## Natural "sag mal Clowy" relay (reverse channel)
 
@@ -87,7 +87,7 @@ input or app switching is needed.
 
 ## Status and limitations
 
-The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, replay protection, and status-only network diagnostics. Remote requests are currently acknowledged and discarded without sending a prompt or response. A complete live OpenClaw â phone â Muse â OpenClaw round trip is **not yet verified**. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.
+The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, expiry-bounded replay protection, cancellable relay polling, and status-only network diagnostics. Both directions were live-verified on 2026-12-20: the reverse channel ("sag mal Clowy …") and the forward round trip OpenClaw → phone → Muse → OpenClaw. The forward path requires Muse in the foreground with the soft keyboard closed; an open keyboard or a leftover user draft makes the bridge fail closed. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.
 
 Do not put real relay tokens, private keys, production URLs, or phone identities in this repository. Configure pairing locally on the device. No relay endpoint or credential is built into the app.
 

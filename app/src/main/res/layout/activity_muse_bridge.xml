@@ -188,6 +188,46 @@
             android:textSize="12sp" />
 
         <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Nachricht an Clowy (Rückkanal)"
+            android:textColor="@color/oc_text"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/messageToClowy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:hint="Was soll Clowy wissen oder tun?"
+            android:inputType="textMultiLine|textCapSentences"
+            android:minLines="2"
+            android:maxLines="6"
+            android:textColor="@color/oc_text"
+            android:textColorHint="@color/oc_text_muted"
+            android:textSize="15sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/sendToClowy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="An Clowy senden"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Sendet die Nachricht verschlüsselt über den Relay an Clowy. Clowy wird automatisch geweckt und antwortet im Haupt-Chat. Dafür muss die Relay-Konfiguration gespeichert sein; der Relay-Dienst muss nicht laufen."
+            android:textColor="@color/oc_text_muted"
+            android:textSize="12sp" />
+
+        <TextView
             android:id="@+id/museAnswer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

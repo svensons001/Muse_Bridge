@@ -250,6 +250,10 @@ does not prove a live relay connection — continue with pairing and the test.
    - **Öffentlicher OpenClaw-Schlüssel** — the PEM from `muse_phone_pairing_info`
 3. Tap **Pairing-Konfiguration verschlüsselt speichern**. The configuration is
    stored encrypted on the device.
+4. Optional: enable the **Relay-Verbindung automatisch starten (Haken)** switch.
+   With the hook set, the relay service starts immediately and again on every
+   app launch; clearing it (or tapping stop) stops the service and disables
+   auto-start. The choice is persisted on the device.
 
 ## 6. Enable Accessibility and permissions
 
@@ -260,6 +264,10 @@ does not prove a live relay connection — continue with pairing and the test.
    for the optional foreground relay service).
 3. The reverse channel ("sag mal Clowy …") needs **only the saved pairing
    configuration** — the foreground relay service can stay stopped.
+4. Note: Android disables an app's Accessibility service after a force-stop or
+   some updates — re-enable it in Settings if the bridge reports
+   `ACCESSIBILITY / PROCESSING`. With the auto-start hook set, the relay service
+   comes back on the next app launch once Accessibility is enabled again.
 
 ## 7. Verify the installation (live test)
 
@@ -279,11 +287,16 @@ Only messages containing "Clowy" plus a relay verb (sag, richte aus, frag,
 Bescheid, …) are forwarded; casual mentions stay private. Delivery is
 at-most-once per instruction (SHA-256 dedupe).
 
-**Forward channel (host → phone Muse prompt):** `muse_phone_ask` exists, but
-remote Muse submission/response forwarding is currently **disabled** in the
-app until conversation identity and completion can be verified reliably;
-requests are acknowledged and discarded. Do not treat a successful build or
-pairing as proof of a forward round trip.
+**Forward channel (host → phone):** `muse_phone_ask` submits the prompt into the
+foregrounded Muse app and returns the correlated answer. Keep the soft keyboard
+**closed** and the composer empty before calling; an open keyboard can expose
+duplicate send controls and a user draft is never overwritten — both fail closed
+with a status diagnostic. Both directions were live-verified on 2026-12-20.
+
+**Forward channel (host → phone Muse prompt):** verified live on 2026-12-20 with
+the keyboard closed. If it fails closed, read the app status line
+(`SEND_NOT_UNIQUE`, `DRAFT_PRESENT`, `WRONG_WINDOW`, `UI_TIMEOUT`) and fix the
+UI state (close keyboard, clear your own draft, foreground Muse) before retrying.
 
 **Quick relay checks:**
 

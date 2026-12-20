@@ -36,6 +36,16 @@
             android:textSize="15sp"
             android:lineSpacingExtra="4dp" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/addHomeScreenShortcut"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Zum Startbildschirm hinzufügen"
+            android:textColor="@color/oc_text"
+            app:backgroundTint="@color/oc_red"
+            app:cornerRadius="14dp" />
+
         <TextView
             android:id="@+id/museBridgeStatus"
             android:layout_width="match_parent"
@@ -161,6 +171,14 @@
             app:backgroundTint="@color/oc_red"
             app:cornerRadius="14dp" />
 
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/autoStartRelay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Relay-Verbindung automatisch starten (Haken)"
+            android:textColor="@color/oc_text" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/startRelayBridge"
             android:layout_width="match_parent"
@@ -183,7 +201,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Start erfordert Muse-Accessibility und Benachrichtigungsfreigabe. Remote-Prompts sind derzeit deaktiviert und werden ohne Ausführung verworfen. Stoppen beendet den Poller."
+            android:text="Start erfordert die manuell aktivierte Muse-Accessibility und Benachrichtigungsfreigabe. Remote-Prompts werden nur mit Muse im Vordergrund verarbeitet. Stoppen beendet den Poller."
             android:textColor="@color/oc_text_muted"
             android:textSize="12sp" />
 

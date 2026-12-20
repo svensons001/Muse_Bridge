@@ -117,6 +117,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.startRelayBridge).setOnClickListener {
             startRelayBridge()
         }
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.sendToClowy).setOnClickListener {
+            sendMessageToClowy()
+        }
         findViewById<com.google.android.material.button.MaterialButton>(R.id.stopRelayBridge).setOnClickListener {
             stopService(Intent(this, RelayBridgeService::class.java))
             setStatus("Relay wurde gestoppt.")
@@ -124,6 +127,44 @@ class MainActivity : AppCompatActivity() {
 
         ContextCompat.registerReceiver(this, museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
         ContextCompat.registerReceiver(this, relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private fun sendMessageToClowy() {
+        val text = findViewById<EditText>(R.id.messageToClowy).text.toString().trim()
+        if (text.isEmpty()) {
+            setStatus("Bitte erst eine Nachricht eingeben.")
+            return
+        }
+        if (text.length > 8000) {
+            setStatus("Nachricht zu lang (max. 8000 Zeichen).")
+            return
+        }
+        val config = runCatching { configStore.load() }.getOrNull()
+        if (config == null) {
+            setStatus("Keine Relay-Konfiguration gespeichert – bitte zuerst einrichten.")
+            return
+        }
+        setStatus("Nachricht wird verschlüsselt an Clowy gesendet …")
+        Thread {
+            val result = runCatching {
+                val identity = identityStore.getOrCreate()
+                val recipient = RelayCrypto.publicKeyFromPem(config.openClawPublicKeyPem)
+                val messageJson = org.json.JSONObject()
+                    .put("v", 1)
+                    .put("type", "user_message")
+                    .put("messageId", java.util.UUID.randomUUID().toString())
+                    .put("text", text)
+                    .toString()
+                val envelope = RelayCrypto.seal(identity.publicKey, identity.privateKey, recipient, messageJson)
+                RelayHttpClient(config.relayUrl, config.relayToken).postEnvelope(envelope)
+            }
+            runOnUiThread {
+                result.onSuccess {
+                    findViewById<EditText>(R.id.messageToClowy).text.clear()
+                    setStatus("Nachricht an Clowy gesendet. Clowy wird geweckt und antwortet im Haupt-Chat.")
+                }.onFailure { setStatus("Senden fehlgeschlagen: ${it.message}") }
+            }
+        }.start()
     }
 
     private fun startRelayBridge() {

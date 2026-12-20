@@ -1,6 +1,7 @@
 package org.openclaw.musebridge
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,7 +17,6 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.io.IOException
 import java.net.ConnectException
@@ -43,12 +43,12 @@ class RelayBridgeService : Service() {
     private val stopping = AtomicBoolean(false)
     private val workerStarted = AtomicBoolean(false)
     @Volatile private var startupAllowed = true
-    @Volatile private var client: RelayHttpClient? = null
     private val identityStore by lazy { RelayIdentityStore(applicationContext) }
     private val configStore by lazy { RelayPhoneConfigStore(applicationContext) }
     private val journal by lazy { RelayBridgeJournal(applicationContext) }
     private val replay by lazy { RelayRequestReplayStore(applicationContext) }
     @Volatile private var activeRequestId: String? = null
+    @Volatile private var client: RelayHttpClient? = null
     @Volatile private var activeAnswer: String? = null
     @Volatile private var activeError: String? = null
     @Volatile private var activeLatch: CountDownLatch? = null
@@ -74,7 +74,8 @@ class RelayBridgeService : Service() {
         }
         startForeground(NOTIFICATION_ID, notification("Relay wartet auf verschlüsselte Anfragen"))
         val filter = IntentFilter(MuseAccessibilityService.ACTION_REMOTE_RESULT)
-        ContextCompat.registerReceiver(this, accessibilityResults, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(accessibilityResults, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(accessibilityResults, filter)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -87,19 +88,31 @@ class RelayBridgeService : Service() {
     }
 
     private fun runBridge() {
+        var stage = "ACCESSIBILITY"
         try {
+            // After a force-stop/update Android rebinds the Accessibility service asynchronously;
+            // give it a bounded grace period instead of failing the auto-start immediately.
+            var accessibilityWaited = 0L
+            while (!accessibilityEnabled() && accessibilityWaited < 10_000L) {
+                Thread.sleep(500)
+                accessibilityWaited += 500
+            }
             require(accessibilityEnabled()) { "Muse Accessibility is not enabled" }
+            stage = "CONFIG_LOAD"
             val config = configStore.load() ?: throw IllegalStateException("Relay configuration is missing")
+            stage = "PHONE_IDENTITY"
             val identity = identityStore.getOrCreate()
             val phoneId = identity.id
+            stage = "OPENCLAW_PUBLIC_KEY"
             val openClawPublicKey = RelayCrypto.publicKeyFromPem(config.openClawPublicKeyPem)
+            stage = "OPENCLAW_PEER_ID"
             val openClawId = RelayCrypto.endpointId(openClawPublicKey)
+            stage = "PEER_CHECK"
             require(openClawId != phoneId) { "Peer identities must differ" }
+            stage = "RELAY_CLIENT"
             val client = RelayHttpClient(config.relayUrl, config.relayToken)
-            synchronized(this) {
-                if (stopping.get()) return
-                this.client = client
-            }
+            synchronized(this) { this.client = client }
+            stage = "NOTIFICATION"
             updateNotification("Relay aktiv · Muse muss im Vordergrund sein")
             publishStatus("Relay aktiv. Warte auf eine autorisierte OpenClaw-Anfrage.")
 
@@ -123,7 +136,7 @@ class RelayBridgeService : Service() {
                 }
             }
         } catch (error: Exception) {
-            publishStatus("Relay-Startdiagnose: ${safeFailureClass(error)}.")
+            publishStatus("Relay-Startdiagnose: $stage / ${safeFailureClass(error)}.")
             stopSelf()
         }
     }
@@ -148,12 +161,14 @@ class RelayBridgeService : Service() {
         envelope: RelayCrypto.Envelope,
     ) {
         if (envelope.recipient != phoneId || envelope.sender != openClawId) {
+            publishStatus("Muse-Diagnose: PEER_MISMATCH.")
             client.acknowledge(phoneId, listOf(envelope.id))
             return
         }
         val message = runCatching {
             JSONObject(RelayCrypto.open(envelope, openClawPublicKey, identity.publicKey, identity.privateKey))
         }.getOrElse {
+            publishStatus("Muse-Diagnose: ENVELOPE_REJECTED.")
             client.acknowledge(phoneId, listOf(envelope.id))
             return
         }
@@ -161,22 +176,24 @@ class RelayBridgeService : Service() {
         val prompt = message.optString("prompt")
         if (message.optInt("v") != 1 || message.optString("type") != "muse_request" ||
             !UUID.matches(requestId) || prompt.isBlank() || prompt.length > 8_000) {
+            publishStatus("Muse-Diagnose: REQUEST_INVALID.")
             client.acknowledge(phoneId, listOf(envelope.id))
             return
         }
-        if (!MuseAccessibilityService.REMOTE_AUTOMATION_AVAILABLE) {
+        if (replay.contains(requestId)) {
+            publishStatus("Muse-Diagnose: REQUEST_REPLAY.")
             client.acknowledge(phoneId, listOf(envelope.id))
-            publishStatus("Muse-Fernsteuerung ist deaktiviert; Anfrage wurde ohne Ausführung verworfen.")
             return
         }
         // Persist before touching Muse so queue redelivery cannot send the prompt twice after a crash.
         if (!replay.markProcessed(requestId)) {
+            publishStatus("Muse-Diagnose: REQUEST_REPLAY.")
             client.acknowledge(phoneId, listOf(envelope.id))
             return
         }
         val answer = requestMuse(requestId, prompt) ?: run {
             client.acknowledge(phoneId, listOf(envelope.id))
-            publishStatus("Muse-Anfrage konnte nicht bestätigt werden; nicht erneut gesendet.")
+
             return
         }
         val response = RelayCrypto.seal(
@@ -202,8 +219,19 @@ class RelayBridgeService : Service() {
             .putExtra(MuseAccessibilityService.EXTRA_REQUEST_ID, requestId)
             .putExtra(MuseAccessibilityService.EXTRA_PROMPT, prompt))
         return try {
-            if (!latch.await(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS) || stopping.get()) null
-            else activeAnswer?.takeIf { activeError == null && it.isNotBlank() }
+            when {
+                !latch.await(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS) -> {
+                    publishStatus("Muse-Diagnose: UI_TIMEOUT.")
+                    null
+                }
+                activeError != null -> {
+                    publishStatus("Muse-Diagnose: " + (activeError?.takeIf { it in setOf("INVALID_REQUEST", "BUSY", "WRONG_WINDOW", "COMPOSER_MISSING", "DRAFT_PRESENT", "SET_TEXT_FAILED", "SEND_PARENT_MISSING", "SEND_NOT_UNIQUE", "CLICK_FAILED", "UI_EXCEPTION") } ?: "UI_REJECTED") + ".")
+                    null
+                }
+                else -> activeAnswer?.takeIf { it.isNotBlank() }.also {
+                    if (it == null) publishStatus("Muse-Diagnose: UI_EMPTY.")
+                }
+            }
         } finally {
             activeRequestId = null
             activeAnswer = null
@@ -214,14 +242,9 @@ class RelayBridgeService : Service() {
 
     private fun deliverPending(client: RelayHttpClient, phoneId: String) {
         val pending = journal.load() ?: return
-        if (pending.responseEnvelope.expiresAt <= System.currentTimeMillis()) {
-            client.acknowledge(phoneId, listOf(pending.requestEnvelopeId))
-            journal.clear()
-            publishStatus("Ausstehende Antwort ist abgelaufen und wurde verworfen.")
-            return
-        }
         client.postEnvelope(pending.responseEnvelope)
         client.acknowledge(phoneId, listOf(pending.requestEnvelopeId))
+        replay.markProcessed(pending.requestId)
         journal.clear()
     }
 
@@ -259,23 +282,16 @@ class RelayBridgeService : Service() {
     }
 
     private fun publishStatus(status: String) {
+        if (status.startsWith("Muse-Diagnose: ")) android.util.Log.i("MuseBridgeDiag", status)
         sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_STATUS, status))
     }
 
     override fun onDestroy() {
-        synchronized(this) {
-            stopping.set(true)
-            client?.cancel()
-        }
-        activeLatch?.countDown()
+        stopping.set(true)
+        synchronized(this) { client?.cancel() }
         worker.shutdownNow()
         runCatching { unregisterReceiver(accessibilityResults) }
         super.onDestroy()
-    }
-
-    override fun onTimeout(startId: Int, fgsType: Int) {
-        publishStatus("Relay wurde wegen des Android-Zeitlimits gestoppt.")
-        stopSelf()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

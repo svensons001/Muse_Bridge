@@ -87,19 +87,25 @@ class RelayBridgeService : Service() {
     }
 
     private fun runBridge() {
+        var stage = "ACCESSIBILITY"
         try {
             require(accessibilityEnabled()) { "Muse Accessibility is not enabled" }
+            stage = "CONFIG"
             val config = configStore.load() ?: throw IllegalStateException("Relay configuration is missing")
+            stage = "PHONE_IDENTITY"
             val identity = identityStore.getOrCreate()
             val phoneId = identity.id
+            stage = "PEER_IDENTITY"
             val openClawPublicKey = RelayCrypto.publicKeyFromPem(config.openClawPublicKeyPem)
             val openClawId = RelayCrypto.endpointId(openClawPublicKey)
             require(openClawId != phoneId) { "Peer identities must differ" }
+            stage = "RELAY_CLIENT"
             val client = RelayHttpClient(config.relayUrl, config.relayToken)
             synchronized(this) {
                 if (stopping.get()) return
                 this.client = client
             }
+            stage = "NOTIFICATION"
             updateNotification("Relay aktiv · Muse muss im Vordergrund sein")
             publishStatus("Relay aktiv. Warte auf eine autorisierte OpenClaw-Anfrage.")
 
@@ -123,7 +129,7 @@ class RelayBridgeService : Service() {
                 }
             }
         } catch (error: Exception) {
-            publishStatus("Relay-Startdiagnose: ${safeFailureClass(error)}.")
+            publishStatus("Relay-Startdiagnose ($stage): ${safeFailureClass(error)}.")
             stopSelf()
         }
     }

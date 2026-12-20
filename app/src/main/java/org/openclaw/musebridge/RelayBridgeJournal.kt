@@ -51,27 +51,33 @@ internal class RelayBridgeJournal(context: Context) {
     fun clear() { check(prefs.edit().clear().commit()) { "Could not clear pending relay reply" } }
 }
 
-/** App-private replay marker; stores IDs only, never message text. */
+/** App-private replay marker; stores IDs only, never message text. Expiry-bounded with clock sanity. */
 internal class RelayRequestReplayStore(context: Context) {
     private val prefs = context.getSharedPreferences("muse_relay_replay", Context.MODE_PRIVATE)
 
     @Synchronized
+    fun contains(requestId: String): Boolean = markers()[requestId]?.let { it > System.currentTimeMillis() } == true
+
+    @Synchronized
     fun markProcessed(requestId: String, now: Long = System.currentTimeMillis()): Boolean {
         check(now >= prefs.getLong("last_checked", 0L)) { "Clock moved backwards" }
+        val values = markers(now)
+        val added = ReplayMarkers.add(values, requestId, now)
+        val encoded = JSONObject()
+        values.forEach { (id, expiry) -> encoded.put(id, expiry) }
+        check(prefs.edit().putString("processed_v2", encoded.toString())
+            .putLong("last_checked", now).remove("processed").commit()) { "Could not persist request replay marker" }
+        return added
+    }
+
+    private fun markers(now: Long = System.currentTimeMillis()): MutableMap<String, Long> {
         val stored = JSONObject(prefs.getString("processed_v2", "{}")!!)
         val values = mutableMapOf<String, Long>()
         for (key in stored.keys()) values[key] = stored.getLong(key)
         prefs.getStringSet("processed", emptySet()).orEmpty().forEach {
             values[it] = maxOf(values[it] ?: 0L, now + ReplayMarkers.RETENTION_MS)
         }
-        val added = ReplayMarkers.add(values, requestId, now)
-        val encoded = JSONObject()
-        values.forEach { (id, expiry) -> encoded.put(id, expiry) }
-        check(prefs.edit().putString("processed_v2", encoded.toString())
-            .putLong("last_checked", now).remove("processed").commit()) {
-            "Could not persist request replay marker"
-        }
-        return added
+        return values
     }
 }
 

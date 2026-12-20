@@ -36,9 +36,14 @@ input or app switching is needed.
 - Tested with **Muse from Meta (Meta AI), version 21.0.0.12.138**, package
   `com.facebook.aura`, on a Redmi Note 9 Pro running Android 15 (API 35).
   Live-verified end to end on 2026-12-20.
-- Download the original app from the Google Play Store:
-  <https://play.google.com/store/apps/details?id=com.facebook.aura>
-  (listed as "Muse from Meta" / "Meta AI", publisher Meta Platforms, Inc.).
+- Download the original app from APKPure (the source of the tested build):
+  <https://apkpure.com/muse-from-meta/com.facebook.aura>
+  (package `com.facebook.aura`, publisher Meta Platforms, Inc.). The app is
+  not listed on the Google Play Store in all regions; the tested build was
+  sideloaded from APKPure. Verify the package name before installing —
+  unrelated apps share the "Muse" name.
+- Tested APK: `Muse+from+Meta_21.0.0.12.138_APKPure.apk` (66,170,191 bytes),
+  SHA-256 `83d119f14aebab587b5340faec6a2c42785e97d088e6529eb82c0faf22420657`.
   The app is proprietary software of Meta; it is not part of this repository
   and is not modified by the bridge.
 - The bridge reads the Muse UI through Android Accessibility (view IDs such as

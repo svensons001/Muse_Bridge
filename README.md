@@ -7,7 +7,8 @@ The app is an early prototype. It is not a production-ready or officially suppor
 ## Prerequisites (required components)
 
 The APK alone does nothing — it needs a paired OpenClaw host and a reachable
-relay. Required pieces, in order:
+relay. For the full step-by-step setup (server, plugin, pairing, APK, live
+test), see **[INSTALL.md](INSTALL.md)**. Required pieces, in order:
 
 1. **Relay server** — [OC_CHAT_RELAY](https://github.com/svensons001/OC_CHAT_RELAY).
    Minimal Node.js 20+ service that forwards only opaque, already encrypted

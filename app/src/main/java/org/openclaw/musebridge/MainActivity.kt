@@ -38,6 +38,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val clowyForwards = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val text = intent?.getStringExtra(MuseAccessibilityService.EXTRA_TEXT).orEmpty()
+            setStatus("An Clowy weitergeleitet: " + text.take(120))
+        }
+    }
+
     private val identityStore by lazy { RelayIdentityStore(applicationContext) }
     private val configStore by lazy { RelayPhoneConfigStore(applicationContext) }
 
@@ -124,6 +131,7 @@ class MainActivity : AppCompatActivity() {
 
         ContextCompat.registerReceiver(this, museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
         ContextCompat.registerReceiver(this, relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, clowyForwards, IntentFilter(MuseAccessibilityService.ACTION_CLOWY_FORWARDED), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     private fun startRelayBridge() {
@@ -152,6 +160,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         unregisterReceiver(museResults)
+        unregisterReceiver(clowyForwards)
         unregisterReceiver(relayStatuses)
         super.onDestroy()
     }

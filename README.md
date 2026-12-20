@@ -14,6 +14,37 @@ The app is an early prototype. It is not a production-ready or officially suppor
 
 The Android Accessibility service must be enabled manually in Android Settings. Android 13+ also requires notification permission for the foreground service. The user can stop relay polling from the app.
 
+## Natural "sag mal Clowy" relay (reverse channel)
+
+With the Accessibility service enabled, the bridge watches the Muse conversation.
+When your latest message explicitly addresses Clowy with a relay intent — e.g.
+**"sag mal Clowy, die soll das Backup prüfen"** — the instruction is forwarded to
+the paired OpenClaw host through the encrypted relay as a `user_message`
+envelope. The host's inbox listener wakes the agent automatically; no chat
+input or app switching is needed.
+
+- Fail-closed: only messages containing "Clowy" plus a relay verb (sag, richte
+  aus, frag, Bescheid, ...) are forwarded; casual mentions stay private.
+- At-most-once delivery per instruction (SHA-256 dedupe); send failures can retry.
+- Works without the foreground relay service; only the stored pairing
+  configuration is required.
+- Muse itself does not send anything — the bridge translates your instruction.
+  This path is independent of the (disabled) remote prompt automation.
+
+### Muse app compatibility and download
+
+- Tested with **Muse from Meta (Meta AI), version 21.0.0.12.138**, package
+  `com.facebook.aura`, on a Redmi Note 9 Pro running Android 15 (API 35).
+  Live-verified end to end on 2026-12-20.
+- Download the original app from the Google Play Store:
+  <https://play.google.com/store/apps/details?id=com.facebook.aura>
+  (listed as "Muse from Meta" / "Meta AI", publisher Meta Platforms, Inc.).
+  The app is proprietary software of Meta; it is not part of this repository
+  and is not modified by the bridge.
+- The bridge reads the Muse UI through Android Accessibility (view IDs such as
+  `hatch-message-user`). Future Meta app updates may change these IDs; if the
+  forwarding stops after an update, the selectors need to be re-verified.
+
 ## Status and limitations
 
 The source contains relay pairing, encrypted local configuration, signed/encrypted envelopes, replay protection, and status-only network diagnostics. Remote requests are currently acknowledged and discarded without sending a prompt or response. A complete live OpenClaw â phone â Muse â OpenClaw round trip is **not yet verified**. Android vendor network policies can block an app even when the device itself has internet access; the relay poller should remain stopped until the app's network path and authenticated polling are confirmed.

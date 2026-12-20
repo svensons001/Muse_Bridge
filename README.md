@@ -34,7 +34,8 @@ input or app switching is needed.
 ### Muse app compatibility and download
 
 - Tested with **Muse from Meta (Meta AI), version 21.0.0.12.138**, package
-  `com.facebook.aura`, on a Redmi Note 9 Pro running Android 15 (API 35).
+  `com.facebook.aura`, on a **Redmi Note 9 Pro** (device codename `miatoll`)
+  running **LineageOS 22.2** (Android 15 / API 35) with **root** (Magisk).
   Live-verified end to end on 2026-12-20.
 - Download the original app from APKPure (the source of the tested build):
   <https://apkpure.com/muse-from-meta/com.facebook.aura>

@@ -18,6 +18,7 @@ class MuseAccessibilityService : AccessibilityService() {
         const val ACTION_READ_LATEST = "org.openclaw.musebridge.MUSE_READ_LATEST"
         const val ACTION_SUBMIT_PROMPT = "org.openclaw.musebridge.MUSE_SUBMIT_PROMPT"
         const val ACTION_RESULT = "org.openclaw.musebridge.MUSE_RESULT"
+        const val ACTION_CLOWY_FORWARDED = "org.openclaw.musebridge.CLOWY_FORWARDED"
         const val ACTION_REMOTE_RESULT = "org.openclaw.musebridge.MUSE_REMOTE_RESULT"
         const val EXTRA_TEXT = "text"
         const val EXTRA_ERROR = "error"
@@ -29,6 +30,8 @@ class MuseAccessibilityService : AccessibilityService() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    private val clowyOutbox by lazy { ClowyOutbox(this) }
+    private var pendingClowyCheck: Runnable? = null
     private var manualReadPending = false
     private val expireRead = Runnable {
         if (manualReadPending) {
@@ -64,7 +67,93 @@ class MuseAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (manualReadPending && event?.packageName?.toString() == MUSE_PACKAGE) readLatestAnswer()
+        if (event?.packageName?.toString() != MUSE_PACKAGE) return
+        if (manualReadPending) readLatestAnswer()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+        ) {
+            scheduleClowyCheck()
+        }
+    }
+
+    /**
+     * Natural relay flow: when Sven tells Muse "sag mal Clowy ...", forward the
+     * instruction through the encrypted reverse channel. Debounced, deduplicated,
+     * fail-closed; only explicit Clowy relay intents are ever sent. Independent of
+     * the (disabled) remote prompt automation.
+     */
+    private fun scheduleClowyCheck() {
+        pendingClowyCheck?.let(handler::removeCallbacks)
+        val check = Runnable { checkForClowyRequest() }
+        pendingClowyCheck = check
+        handler.postDelayed(check, 800L)
+    }
+
+    private fun checkForClowyRequest() {
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != MUSE_PACKAGE) {
+            root.recycle()
+            return
+        }
+        try {
+            val userText = latestUserMessage(root) ?: return
+            val instruction = ClowyIntent.extractInstruction(userText) ?: return
+            val hash = sha256Hex(instruction)
+            val prefs = getSharedPreferences("clowy_forwarded", MODE_PRIVATE)
+            val recent = runCatching { org.json.JSONArray(prefs.getString("recent", "[]")) }
+                .getOrDefault(org.json.JSONArray())
+            for (i in 0 until recent.length()) {
+                if (recent.optString(i) == hash) return
+            }
+            // Mark before sending: at-most-once delivery; unmark on failure so a
+            // later content change can retry.
+            recent.put(hash)
+            while (recent.length() > 64) recent.remove(0)
+            prefs.edit().putString("recent", recent.toString()).apply()
+            clowyOutbox.send("Sven via Muse: " + instruction) { result ->
+                result.onSuccess {
+                    android.util.Log.i("MuseBridgeDiag", "Clowy intent forwarded (" + instruction.length + " chars)")
+                    sendBroadcast(Intent(ACTION_CLOWY_FORWARDED).setPackage(packageName).putExtra(EXTRA_TEXT, instruction))
+                }.onFailure { error ->
+                    val rollback = runCatching { org.json.JSONArray(prefs.getString("recent", "[]")) }
+                        .getOrDefault(org.json.JSONArray())
+                    val kept = org.json.JSONArray()
+                    for (i in 0 until rollback.length()) {
+                        if (rollback.optString(i) != hash) kept.put(rollback.optString(i))
+                    }
+                    prefs.edit().putString("recent", kept.toString()).apply()
+                    android.util.Log.w("MuseBridgeDiag", "Clowy forward failed: " + error.message)
+                }
+            }
+        } catch (error: Exception) {
+            android.util.Log.w("MuseBridgeDiag", "Clowy check failed: " + error.message)
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun latestUserMessage(root: AccessibilityNodeInfo): String? {
+        var last: AccessibilityNodeInfo? = null
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 20) return
+            if (node.viewIdResourceName?.substringAfterLast('/') == "hatch-message-user") {
+                last?.recycle()
+                last = AccessibilityNodeInfo.obtain(node)
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                visit(child, depth + 1)
+                child.recycle()
+            }
+        }
+        visit(root, 0)
+        val node = last ?: return null
+        return try { visibleText(node).takeIf(String::isNotBlank) } finally { node.recycle() }
+    }
+
+    private fun sha256Hex(text: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     override fun onInterrupt() {

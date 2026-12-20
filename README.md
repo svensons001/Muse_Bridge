@@ -4,6 +4,39 @@ Muse Bridge is an Android companion that connects a user-started OpenClaw relay 
 
 The app is an early prototype. It is not a production-ready or officially supported Meta integration. The relay service is deployed and configured separately; this repository contains only the Android client.
 
+## Prerequisites (required components)
+
+The APK alone does nothing — it needs a paired OpenClaw host and a reachable
+relay. Required pieces, in order:
+
+1. **Relay server** — [OC_CHAT_RELAY](https://github.com/svensons001/OC_CHAT_RELAY).
+   Minimal Node.js 20+ service that forwards only opaque, already encrypted
+   envelopes. Run it behind a TLS reverse proxy so the phone can reach it over
+   HTTPS (the verified deployment uses `relay.sven79.de`). The admin bearer
+   token (`OC_RELAY_AUTH_TOKEN`) stays on the server; generate independent
+   per-device tokens and never embed them in this repository or the APK.
+2. **OpenClaw host with the ClawMuse plugin** —
+   [ClawMuse_MCP](https://github.com/svensons001/ClawMuse_MCP). The native
+   OpenClaw plugin provides `muse_phone_pairing_info`, `muse_phone_ask`,
+   `muse_phone_inbox` and the inbox listener that wakes the agent when the
+   phone forwards a "sag mal Clowy" instruction. Build with `npm run build`
+   and configure `relayUrl` plus the device `relayToken` as a SecretRef.
+   The same repo also offers the direct Model API route (`muse_spark_ask`,
+   needs a Meta Model API key) — that route is optional and **not** required
+   for the phone/bridge path.
+3. **Muse app from Meta on the phone** — see
+   [Muse app compatibility and download](#muse-app-compatibility-and-download)
+   below for the tested version and download source.
+4. **This APK, paired on the device** — build/install it (see
+   [Build](#build)), call `muse_phone_pairing_info` on the host, enter the
+   relay URL, device token and key material in the app's pairing screen, then
+   enable the Muse Bridge Accessibility service in Android Settings. For the
+   reverse channel ("sag mal Clowy …") only the stored pairing configuration
+   is needed; the foreground relay service can stay stopped.
+
+Related: [muse_to_clowy](https://github.com/svensons001/muse_to_clowy)
+(private) holds the Clowy app variant; it is not required for this bridge.
+
 ## What it does
 
 - Creates a per-installation RSA identity and encrypts its private material and relay configuration at rest with Android Keystore-backed AES-GCM.

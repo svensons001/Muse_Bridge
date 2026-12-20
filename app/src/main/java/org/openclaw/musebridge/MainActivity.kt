@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -21,7 +24,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
-    companion object { private const val RELAY_NOTIFICATION_PERMISSION_REQUEST = 4218 }
+    companion object {
+        private const val RELAY_NOTIFICATION_PERMISSION_REQUEST = 4218
+        private const val HOME_SHORTCUT_ID = "muse-bridge-home"
+        private const val HOME_SHORTCUT_PREFS = "launcher_shortcut"
+        private const val HOME_SHORTCUT_PROMPTED = "first_launch_prompted"
+        private const val AUTO_START_PREFS = "relay_autostart"
+        private const val AUTO_START_KEY = "auto_start"
+    }
 
     private val relayStatuses = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -41,7 +51,7 @@ class MainActivity : AppCompatActivity() {
     private val clowyForwards = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val text = intent?.getStringExtra(MuseAccessibilityService.EXTRA_TEXT).orEmpty()
-            setStatus("An Clowy weitergeleitet: " + text.take(120))
+            setStatus("An Clowy weitergeleitet: ${text.take(120)}")
         }
     }
 
@@ -59,6 +69,9 @@ class MainActivity : AppCompatActivity() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.addHomeScreenShortcut).setOnClickListener {
+            requestHomeScreenShortcut(firstLaunch = false)
+        }
         findViewById<com.google.android.material.button.MaterialButton>(R.id.enableMuseAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -69,7 +82,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.readMuseAnswer).setOnClickListener {
             findViewById<TextView>(R.id.museBridgeStatus).text = "Muse-Antwort wird nach deiner Aktion gelesen …"
             sendBroadcast(Intent(MuseAccessibilityService.ACTION_READ_LATEST).setPackage(packageName))
-            packageManager.getLaunchIntentForPackage("com.facebook.aura")?.let { startActivity(it) }
         }
 
         findViewById<com.google.android.material.button.MaterialButton>(R.id.createRelayIdentity).setOnClickListener {
@@ -96,10 +108,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.saveRelayConfig).setOnClickListener {
             runCatching {
                 val identity = identityStore.getOrCreate()
+                val old = configStore.load()
                 val tokenField = findViewById<EditText>(R.id.relayToken).text.toString()
                 val config = RelayPhoneConfig(
                     relayUrl = findViewById<EditText>(R.id.relayUrl).text.toString().trim(),
-                    relayToken = tokenField.ifBlank { configStore.load()?.relayToken ?: "" },
+                    relayToken = tokenField.ifBlank { old?.relayToken ?: "" },
                     openClawPublicKeyPem = findViewById<EditText>(R.id.openClawPublicKey).text.toString().trim(),
                 )
                 configStore.save(config)
@@ -129,12 +142,56 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<com.google.android.material.button.MaterialButton>(R.id.stopRelayBridge).setOnClickListener {
             stopService(Intent(this, RelayBridgeService::class.java))
+            autoStartPrefs().edit().putBoolean(AUTO_START_KEY, false).apply()
+            findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.autoStartRelay).isChecked = false
             setStatus("Relay wurde gestoppt.")
         }
 
-        ContextCompat.registerReceiver(this, museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
-        ContextCompat.registerReceiver(this, relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
-        ContextCompat.registerReceiver(this, clowyForwards, IntentFilter(MuseAccessibilityService.ACTION_CLOWY_FORWARDED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val autoStartSwitch = findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.autoStartRelay)
+        autoStartSwitch.isChecked = autoStartPrefs().getBoolean(AUTO_START_KEY, false)
+        autoStartSwitch.setOnCheckedChangeListener { _, checked ->
+            autoStartPrefs().edit().putBoolean(AUTO_START_KEY, checked).apply()
+            if (checked) {
+                startRelayBridge()
+            } else {
+                stopService(Intent(this, RelayBridgeService::class.java))
+                setStatus("Relay wurde gestoppt und Auto-Start deaktiviert.")
+            }
+        }
+
+        registerReceiver(museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), Context.RECEIVER_NOT_EXPORTED)
+        registerReceiver(clowyForwards, IntentFilter(MuseAccessibilityService.ACTION_CLOWY_FORWARDED), Context.RECEIVER_NOT_EXPORTED)
+        requestHomeScreenShortcut(firstLaunch = true)
+        registerReceiver(relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), Context.RECEIVER_NOT_EXPORTED)
+        if (autoStartPrefs().getBoolean(AUTO_START_KEY, false)) startRelayBridge()
+    }
+
+    private fun autoStartPrefs() = getSharedPreferences(AUTO_START_PREFS, MODE_PRIVATE)
+
+    private fun requestHomeScreenShortcut(firstLaunch: Boolean) {
+        val manager = getSystemService(ShortcutManager::class.java) ?: return
+        if (manager.pinnedShortcuts.any { it.id == HOME_SHORTCUT_ID }) return
+
+        val prefs = getSharedPreferences(HOME_SHORTCUT_PREFS, MODE_PRIVATE)
+        if (firstLaunch && prefs.getBoolean(HOME_SHORTCUT_PROMPTED, false)) return
+        if (!manager.isRequestPinShortcutSupported) {
+            setStatus("Der Launcher unterstützt keine direkte Homescreen-Verknüpfung. Du findest Muse Bridge in der App-Übersicht.")
+            if (firstLaunch) prefs.edit().putBoolean(HOME_SHORTCUT_PROMPTED, true).apply()
+            return
+        }
+
+        val shortcut = ShortcutInfo.Builder(this, HOME_SHORTCUT_ID)
+            .setShortLabel(getString(R.string.app_name))
+            .setLongLabel(getString(R.string.shortcut_open_chat))
+            .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+            .setIntent(Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java))
+            .build()
+        val requested = runCatching { manager.requestPinShortcut(shortcut, null) }.getOrDefault(false)
+        if (firstLaunch) prefs.edit().putBoolean(HOME_SHORTCUT_PROMPTED, true).apply()
+        setStatus(
+            if (requested) "Bitte bestätige im Launcher, Muse Bridge zum Startbildschirm hinzuzufügen."
+            else "Homescreen-Verknüpfung konnte nicht angefragt werden. Nutze den Knopf erneut oder öffne Muse Bridge aus der App-Übersicht."
+        )
     }
 
     private fun sendMessageToClowy() {
@@ -143,36 +200,15 @@ class MainActivity : AppCompatActivity() {
             setStatus("Bitte erst eine Nachricht eingeben.")
             return
         }
-        if (text.length > 8000) {
-            setStatus("Nachricht zu lang (max. 8000 Zeichen).")
-            return
-        }
-        val config = runCatching { configStore.load() }.getOrNull()
-        if (config == null) {
-            setStatus("Keine Relay-Konfiguration gespeichert – bitte zuerst einrichten.")
-            return
-        }
         setStatus("Nachricht wird verschlüsselt an Clowy gesendet …")
-        Thread {
-            val result = runCatching {
-                val identity = identityStore.getOrCreate()
-                val recipient = RelayCrypto.publicKeyFromPem(config.openClawPublicKeyPem)
-                val messageJson = org.json.JSONObject()
-                    .put("v", 1)
-                    .put("type", "user_message")
-                    .put("messageId", java.util.UUID.randomUUID().toString())
-                    .put("text", text)
-                    .toString()
-                val envelope = RelayCrypto.seal(identity.publicKey, identity.privateKey, recipient, messageJson)
-                RelayHttpClient(config.relayUrl, config.relayToken).postEnvelope(envelope)
-            }
+        ClowyOutbox(this).send(text) { result ->
             runOnUiThread {
                 result.onSuccess {
                     findViewById<EditText>(R.id.messageToClowy).text.clear()
                     setStatus("Nachricht an Clowy gesendet. Clowy wird geweckt und antwortet im Haupt-Chat.")
                 }.onFailure { setStatus("Senden fehlgeschlagen: ${it.message}") }
             }
-        }.start()
+        }
     }
 
     private fun startRelayBridge() {

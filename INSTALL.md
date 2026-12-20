@@ -35,7 +35,7 @@ here.
 - Node.js 20+ (relay and plugin)
 - OpenClaw 2026.11.5+ (native plugin support)
 - A publicly reachable HTTPS endpoint for the relay (TLS reverse proxy, e.g.
-  nginx; the verified deployment uses `relay.sven79.de`)
+  nginx; use your own relay hostname)
 - OpenSSL and a way to store secrets in OpenClaw's Secret Store
 
 **Phone**

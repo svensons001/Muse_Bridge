@@ -28,6 +28,10 @@ Do not put real relay tokens, private keys, production URLs, or phone identities
 
 Minimum Android version: 10 (API 29). The current build targets API 35.
 
+## Installation
+
+See [INSTALL.md](INSTALL.md) for the full device installation guide (APK, accessibility service, relay pairing, auto-start).
+
 ## Build
 
 With JDK 17 and Android SDK 35 installed:

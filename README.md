@@ -43,4 +43,9 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. A succe
 
 ## License
 
-PolyForm Noncommercial License 1.0.0; see [LICENSE](LICENSE).
+Dual-licensed — choose either:
+
+- [PolyForm Noncommercial License 1.0.0](LICENSE) — free for noncommercial use; commercial use requires separate permission from the copyright holder.
+- [MIT License](LICENSE-MIT) — permissive alternative.
+
+Copyright (c) 2026 Sven Hotzkow. Dependencies retain their own licenses.

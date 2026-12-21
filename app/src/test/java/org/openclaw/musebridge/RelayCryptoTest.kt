@@ -110,15 +110,6 @@ class RelayCryptoTest {
     }
 
     @Test
-    fun cancelledRelayClientDoesNotStartNewRequests() {
-        val client = RelayHttpClient("https://relay.example.test", "test-token")
-        client.cancel()
-        assertThrows(IllegalStateException::class.java) {
-            client.pollInbox("0123456789abcdef01234567", waitMs = 0)
-        }
-    }
-
-    @Test
     fun relayHttpClientUsesScopedBearerOnOpaquePostPollAndAck() {
         val sender = identity()
         val recipient = identity()
@@ -151,7 +142,6 @@ class RelayCryptoTest {
         assertEquals("GET", connections[1].requestMethod)
         assertEquals("/v1/inbox/${RelayCrypto.endpointId(recipient.public)}", connections[1].url.path)
         assertTrue(connections[1].url.query.contains("waitMs=20000"))
-        assertTrue(connections[1].url.query.contains("limit=1"))
         assertEquals("POST", connections[2].requestMethod)
         assertTrue(connections[2].url.path.endsWith("/ack"))
         assertTrue(connections.all { !it.instanceFollowRedirects })

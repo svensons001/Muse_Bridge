@@ -2,6 +2,7 @@ package org.openclaw.musebridge
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,6 +16,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
@@ -34,6 +36,7 @@ class RelayBridgeService : Service() {
         const val ACTION_STATUS = "org.openclaw.musebridge.RELAY_STATUS"
         const val EXTRA_STATUS = "status"
         private const val CHANNEL_ID = "muse_relay_bridge"
+        private const val MUSE_PACKAGE = "com.facebook.aura"
         private const val NOTIFICATION_ID = 4217
         private const val REQUEST_TIMEOUT_MS = 90_000L
         private val UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
@@ -51,6 +54,7 @@ class RelayBridgeService : Service() {
     @Volatile private var client: RelayHttpClient? = null
     @Volatile private var activeAnswer: String? = null
     @Volatile private var activeError: String? = null
+    @Volatile private var lastDispatchError: String? = null
     @Volatile private var activeLatch: CountDownLatch? = null
 
     private val accessibilityResults = object : BroadcastReceiver() {
@@ -113,7 +117,7 @@ class RelayBridgeService : Service() {
             val client = RelayHttpClient(config.relayUrl, config.relayToken)
             synchronized(this) { this.client = client }
             stage = "NOTIFICATION"
-            updateNotification("Relay aktiv · Muse muss im Vordergrund sein")
+            updateNotification("Relay aktiv · Muse wird bei Bedarf automatisch gestartet")
             publishStatus("Relay aktiv. Warte auf eine autorisierte OpenClaw-Anfrage.")
 
             var delayMs = 1_000L
@@ -209,11 +213,66 @@ class RelayBridgeService : Service() {
     }
 
     private fun requestMuse(requestId: String, prompt: String): String? {
+        val answer = dispatchAndAwait(requestId, prompt)
+        if (answer != null) return answer
+        // Auto-launch is reserved for explicit remote prompts that found no Muse
+        // window (WRONG_WINDOW covers backgrounded and not-running Muse). Every
+        // other failure stays fail-closed; background polling never launches.
+        if (!MuseLaunchPolicy.shouldAutoLaunch(lastDispatchError) || stopping.get()) return null
+        publishStatus("Muse-Diagnose: WRONG_WINDOW – starte Muse fuer Remote-Prompt.")
+        if (!launchMuseForRemotePrompt()) return null
+        val deadline = android.os.SystemClock.elapsedRealtime() + MuseLaunchPolicy.LAUNCH_WAIT_MS
+        while (!stopping.get()) {
+            try {
+                Thread.sleep(MuseLaunchPolicy.RETRY_INTERVAL_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return null
+            }
+            val retry = dispatchAndAwait(requestId, prompt)
+            if (retry != null) return retry
+            if (!MuseLaunchPolicy.shouldKeepWaiting(lastDispatchError)) return null
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) break
+        }
+        publishStatus("Muse-Diagnose: WRONG_WINDOW.")
+        return null
+    }
+
+    /**
+     * Launch Muse only for an explicit remote prompt. When the screen is off or
+     * the keyguard is locked, route through the no-UI MuseLaunchActivity so the
+     * screen wakes and the keyguard is dismissed (or the user unlocks) before
+     * Muse comes to the foreground; Muse content never shows over the lock screen.
+     */
+    private fun launchMuseForRemotePrompt(): Boolean {
+        val power = getSystemService(PowerManager::class.java)
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        val intent = if (!power.isInteractive || keyguard.isKeyguardLocked) {
+            Intent(this, MuseLaunchActivity::class.java)
+        } else {
+            packageManager.getLaunchIntentForPackage(MUSE_PACKAGE)
+        }
+        if (intent == null) {
+            publishStatus("Muse-Diagnose: MUSE_LAUNCH_FAILED (NO_LAUNCH_INTENT).")
+            return false
+        }
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (error: Exception) {
+            publishStatus("Muse-Diagnose: MUSE_LAUNCH_FAILED (${error.javaClass.simpleName}).")
+            false
+        }
+    }
+
+    private fun dispatchAndAwait(requestId: String, prompt: String): String? {
         val latch = CountDownLatch(1)
         activeAnswer = null
         activeError = null
         activeRequestId = requestId
         activeLatch = latch
+        lastDispatchError = null
         sendBroadcast(Intent(MuseAccessibilityService.ACTION_SUBMIT_PROMPT)
             .setPackage(packageName)
             .putExtra(MuseAccessibilityService.EXTRA_REQUEST_ID, requestId)
@@ -221,10 +280,12 @@ class RelayBridgeService : Service() {
         return try {
             when {
                 !latch.await(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS) -> {
+                    lastDispatchError = "UI_TIMEOUT"
                     publishStatus("Muse-Diagnose: UI_TIMEOUT.")
                     null
                 }
                 activeError != null -> {
+                    lastDispatchError = activeError
                     publishStatus("Muse-Diagnose: " + (activeError?.takeIf { it in setOf("INVALID_REQUEST", "BUSY", "WRONG_WINDOW", "COMPOSER_MISSING", "DRAFT_PRESENT", "SET_TEXT_FAILED", "SEND_PARENT_MISSING", "SEND_NOT_UNIQUE", "CLICK_FAILED", "UI_EXCEPTION") } ?: "UI_REJECTED") + ".")
                     null
                 }

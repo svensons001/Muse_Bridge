@@ -201,6 +201,7 @@ once the phone bridge configuration resolves; no manual polling setup.
 - Download source of the tested build (APKPure):
   <https://apkpure.com/muse-from-meta/com.facebook.aura>
   The app is not listed on Google Play in all regions.
+- Tested APK file (sideload): `Muse+from+Meta_21.0.0.12.138_APKPure.apk`.
 - Verify the package name before installing — unrelated apps share the "Muse"
   name. The APK is proprietary Meta software; it is not part of this repository
   and is not modified by the bridge.

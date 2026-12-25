@@ -53,9 +53,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. A succe
 
 ## License
 
-Dual-licensed — choose either:
-
-MIT License - Copyright (c) 2026 Sven Hotzkow
 MIT License - Copyright (c) 2026 Sven Hotzkow
 
-Copyright (c) 2026 Sven Hotzkow. Dependencies retain their own licenses.
+See [LICENSE](LICENSE) for the full text.
+

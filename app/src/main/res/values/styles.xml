@@ -9,4 +9,10 @@
         <item name="android:colorAccent">@color/oc_red</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="Theme.MuseBridge.Transparent" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
 </resources>

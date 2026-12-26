@@ -34,6 +34,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 class RelayBridgeService : Service() {
     companion object {
         const val ACTION_STATUS = "org.openclaw.musebridge.RELAY_STATUS"
+        const val ACTION_ASK = "org.openclaw.musebridge.ASK"
+        const val ACTION_ASK_RESULT = "org.openclaw.musebridge.ASK_RESULT"
+        const val EXTRA_ASK_PROMPT = "ask_prompt"
+        const val EXTRA_ASK_ANSWER = "ask_answer"
+        const val EXTRA_ASK_ERROR = "ask_error"
         const val EXTRA_STATUS = "status"
         private const val CHANNEL_ID = "muse_relay_bridge"
         private const val MUSE_PACKAGE = "com.facebook.aura"
@@ -43,6 +48,9 @@ class RelayBridgeService : Service() {
     }
 
     private val worker = Executors.newSingleThreadExecutor()
+    private val askWorker = Executors.newSingleThreadExecutor()
+    private val museMutex = Any()
+    private val askInFlight = AtomicBoolean(false)
     private val stopping = AtomicBoolean(false)
     private val workerStarted = AtomicBoolean(false)
     @Volatile private var startupAllowed = true
@@ -83,6 +91,10 @@ class RelayBridgeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_ASK) {
+            handleAsk(intent.getStringExtra(EXTRA_ASK_PROMPT).orEmpty())
+            return START_STICKY
+        }
         if (!startupAllowed) {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -99,6 +111,39 @@ class RelayBridgeService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (RelayRestartScheduler.autoStartEnabled(this)) RelayRestartScheduler.schedule(applicationContext)
         super.onTaskRemoved(rootIntent)
+    }
+
+    /** Runs one ad-hoc prompt from the home-screen pill and broadcasts the result. */
+    private fun handleAsk(prompt: String) {
+        val text = prompt.trim()
+        if (text.isEmpty() || text.length > 8_000) {
+            broadcastAskResult(null, getString(R.string.ask_invalid))
+            return
+        }
+        if (!askInFlight.compareAndSet(false, true)) {
+            broadcastAskResult(null, getString(R.string.ask_busy))
+            return
+        }
+        askWorker.execute {
+            var answer: String? = null
+            var error: String? = null
+            try {
+                answer = requestMuse(java.util.UUID.randomUUID().toString(), text)
+                if (answer == null) error = lastDispatchError ?: getString(R.string.ask_no_answer)
+            } catch (failure: Exception) {
+                error = getString(R.string.ask_failed, safeFailureClass(failure))
+            } finally {
+                askInFlight.set(false)
+            }
+            broadcastAskResult(answer, error)
+        }
+    }
+
+    private fun broadcastAskResult(answer: String?, error: String?) {
+        sendBroadcast(Intent(ACTION_ASK_RESULT)
+            .setPackage(packageName)
+            .putExtra(EXTRA_ASK_ANSWER, answer)
+            .putExtra(EXTRA_ASK_ERROR, error))
     }
 
     private fun runBridge() {
@@ -281,7 +326,7 @@ class RelayBridgeService : Service() {
         }
     }
 
-    private fun dispatchAndAwait(requestId: String, prompt: String): String? {
+    private fun dispatchAndAwait(requestId: String, prompt: String): String? = synchronized(museMutex) {
         val latch = CountDownLatch(1)
         activeAnswer = null
         activeError = null
@@ -292,7 +337,7 @@ class RelayBridgeService : Service() {
             .setPackage(packageName)
             .putExtra(MuseAccessibilityService.EXTRA_REQUEST_ID, requestId)
             .putExtra(MuseAccessibilityService.EXTRA_PROMPT, prompt))
-        return try {
+        try {
             when {
                 !latch.await(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS) -> {
                     lastDispatchError = "UI_TIMEOUT"

@@ -171,7 +171,7 @@ class MuseAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        finishRemoteRequest(error = "Muse-Automation wurde unterbrochen.")
+        finishRemoteRequest(error = getString(R.string.status_automation_interrupted))
     }
 
     override fun onDestroy() {
@@ -191,7 +191,7 @@ class MuseAccessibilityService : AccessibilityService() {
             val answer = findLatestAnswer(root, 0)
             val text = answer?.let(::visibleText)
             answer?.recycle()
-            if (text.isNullOrBlank()) publishError("Keine lesbare aktuelle Muse-Antwort gefunden.")
+            if (text.isNullOrBlank()) publishError(getString(R.string.status_no_readable_answer))
             else sendBroadcast(Intent(ACTION_RESULT).setPackage(packageName).putExtra(EXTRA_TEXT, text.take(MAX_ANSWER_CHARS)))
         } finally {
             root.recycle()
@@ -301,7 +301,7 @@ class MuseAccessibilityService : AccessibilityService() {
     private fun pollForAnswer() {
         val requestId = activeRemoteRequestId ?: return
         if (System.currentTimeMillis() - answerStartedAt > ANSWER_TIMEOUT_MS) {
-            finishRemoteRequest(error = "Muse-Antwort ist nicht rechtzeitig eingetroffen.")
+            finishRemoteRequest(error = getString(R.string.status_answer_timeout))
             return
         }
         val root = museRoot()

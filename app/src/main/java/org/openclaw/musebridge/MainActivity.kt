@@ -49,7 +49,7 @@ class MainActivity : AppCompatActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val answer = intent?.getStringExtra(MuseAccessibilityService.EXTRA_TEXT)
             val error = intent?.getStringExtra(MuseAccessibilityService.EXTRA_ERROR)
-            findViewById<TextView>(R.id.museBridgeStatus).text = if (answer != null) "Muse-Antwort lokal gelesen." else error ?: "Muse-Ergebnis leer."
+            findViewById<TextView>(R.id.museBridgeStatus).text = if (answer != null) getString(R.string.status_muse_answer_read) else error ?: getString(R.string.status_muse_result_empty)
             if (answer != null) findViewById<TextView>(R.id.museAnswer).text = answer
         }
     }

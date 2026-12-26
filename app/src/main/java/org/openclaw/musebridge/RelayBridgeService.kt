@@ -279,7 +279,7 @@ class RelayBridgeService : Service() {
         // window (WRONG_WINDOW covers backgrounded and not-running Muse). Every
         // other failure stays fail-closed; background polling never launches.
         if (!MuseLaunchPolicy.shouldAutoLaunch(lastDispatchError) || stopping.get()) return null
-        publishStatus("Muse-Diagnose: WRONG_WINDOW – starte Muse fuer Remote-Prompt.")
+        publishStatus(getString(R.string.diag_wrong_window_launching))
         if (!launchMuseForRemotePrompt()) return null
         val deadline = android.os.SystemClock.elapsedRealtime() + MuseLaunchPolicy.LAUNCH_WAIT_MS
         while (!stopping.get()) {
@@ -294,7 +294,7 @@ class RelayBridgeService : Service() {
             if (!MuseLaunchPolicy.shouldKeepWaiting(lastDispatchError)) return null
             if (android.os.SystemClock.elapsedRealtime() >= deadline) break
         }
-        publishStatus("Muse-Diagnose: WRONG_WINDOW.")
+        publishStatus(getString(R.string.diag_wrong_window))
         return null
     }
 
@@ -313,7 +313,7 @@ class RelayBridgeService : Service() {
             packageManager.getLaunchIntentForPackage(MUSE_PACKAGE)
         }
         if (intent == null) {
-            publishStatus("Muse-Diagnose: MUSE_LAUNCH_FAILED (NO_LAUNCH_INTENT).")
+            publishStatus(getString(R.string.diag_launch_failed_no_intent))
             return false
         }
         return try {
@@ -321,7 +321,7 @@ class RelayBridgeService : Service() {
             startActivity(intent)
             true
         } catch (error: Exception) {
-            publishStatus("Muse-Diagnose: MUSE_LAUNCH_FAILED (${error.javaClass.simpleName}).")
+            publishStatus(getString(R.string.diag_launch_failed, error.javaClass.simpleName))
             false
         }
     }
@@ -341,16 +341,16 @@ class RelayBridgeService : Service() {
             when {
                 !latch.await(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS) -> {
                     lastDispatchError = "UI_TIMEOUT"
-                    publishStatus("Muse-Diagnose: UI_TIMEOUT.")
+                    publishStatus(getString(R.string.diag_ui_timeout))
                     null
                 }
                 activeError != null -> {
                     lastDispatchError = activeError
-                    publishStatus("Muse-Diagnose: " + (activeError?.takeIf { it in setOf("INVALID_REQUEST", "BUSY", "WRONG_WINDOW", "COMPOSER_MISSING", "DRAFT_PRESENT", "SET_TEXT_FAILED", "SEND_PARENT_MISSING", "SEND_NOT_UNIQUE", "CLICK_FAILED", "UI_EXCEPTION") } ?: "UI_REJECTED") + ".")
+                    publishStatus(getString(R.string.diag_ui_error, activeError?.takeIf { it in setOf("INVALID_REQUEST", "BUSY", "WRONG_WINDOW", "COMPOSER_MISSING", "DRAFT_PRESENT", "SET_TEXT_FAILED", "SEND_PARENT_MISSING", "SEND_NOT_UNIQUE", "CLICK_FAILED", "UI_EXCEPTION") } ?: "UI_REJECTED"))
                     null
                 }
                 else -> activeAnswer?.takeIf { it.isNotBlank() }.also {
-                    if (it == null) publishStatus("Muse-Diagnose: UI_EMPTY.")
+                    if (it == null) publishStatus(getString(R.string.diag_ui_empty))
                 }
             }
         } finally {
@@ -403,7 +403,7 @@ class RelayBridgeService : Service() {
     }
 
     private fun publishStatus(status: String) {
-        if (status.startsWith("Muse-Diagnose: ")) android.util.Log.i("MuseBridgeDiag", status)
+        android.util.Log.i("MuseBridgeDiag", status)
         sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_STATUS, status))
     }
 

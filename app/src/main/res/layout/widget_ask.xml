@@ -27,9 +27,27 @@
         android:textColor="@color/oc_text_muted"
         android:textSize="15sp" />
 
-    <ImageView
-        android:layout_width="22dp"
-        android:layout_height="22dp"
-        android:contentDescription="@string/widget_mic_description"
-        android:src="@drawable/ic_mic" />
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/askWidgetMic"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="@string/widget_mic_description"
+            android:src="@drawable/ic_mic"
+            android:tint="@color/oc_text_muted" />
+
+        <ImageView
+            android:id="@+id/askWidgetSend"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="12dp"
+            android:contentDescription="@string/ask_send"
+            android:src="@drawable/ic_send"
+            android:tint="@color/oc_text_muted" />
+    </LinearLayout>
 </LinearLayout>

@@ -30,6 +30,8 @@ Minimum Android version: 10 (API 29). The current build targets API 35.
 
 The relay runs as a foreground service with a persistent notification and is restarted by the system after a low-memory kill (`START_STICKY`). After a reboot the service only comes back if the user enabled **"Im Hintergrund weiterlaufen (Autostart)"** in the app; the boot receiver reads that switch and starts nothing by default. Turning the switch on also opens the Android battery-optimization dialog once, because vendor power management otherwise suspends background polling. Both the auto-start switch and the battery exemption are explicit user decisions, not defaults. On first launch a one-time dialog asks whether the app may run in the background or only while it is open; the answer is stored locally (`onboarding/background_choice_done`) and mirrored by the switch in the main screen. If background mode is chosen the app requests the battery exemption and starts the relay only when a relay configuration already exists. Some vendors (Xiaomi, Samsung, Huawei) additionally require enabling auto-start in their own system settings.
 
+The app UI is English-only. If the Muse accessibility service is disabled, the main screen shows a warning banner with a shortcut to the Android accessibility settings; the state is re-checked on every resume and after each relay status update. The relay service does not fail silently: it broadcasts an explicit English status line (for example "Relay stopped: the Muse accessibility service is not enabled") before it stops.
+
 ## Installation
 
 See [INSTALL.md](INSTALL.md) for the full device installation guide (APK, accessibility service, relay pairing, auto-start).

@@ -183,7 +183,7 @@ class MuseAccessibilityService : AccessibilityService() {
     private fun readLatestAnswer() {
         val root = museRoot()
         if (root == null || root.packageName?.toString() != MUSE_PACKAGE) {
-            publishError("Muse muss im Vordergrund geöffnet sein.")
+            publishError(getString(R.string.status_muse_foreground_required))
             root?.recycle()
             return
         }
@@ -307,7 +307,7 @@ class MuseAccessibilityService : AccessibilityService() {
         val root = museRoot()
         if (root == null || root.packageName?.toString() != MUSE_PACKAGE) {
             root?.recycle()
-            finishRemoteRequest(error = "Muse wurde geschlossen oder ist nicht mehr im Vordergrund.")
+            finishRemoteRequest(error = getString(R.string.status_muse_closed))
             return
         }
         val current = try { latestAnswer(root) } finally { root.recycle() }

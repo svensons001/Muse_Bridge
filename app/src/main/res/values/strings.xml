@@ -1,6 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Muse Bridge</string>
-    <string name="muse_accessibility_description">Ermöglicht Muse Bridge, nach deiner ausdrücklichen Aktion ausschließlich die neueste Antwort in der geöffneten Muse-App zu lesen.</string>
-    <string name="shortcut_open_chat">Muse Bridge öffnen</string>
+    <string name="muse_accessibility_description">Lets Muse Bridge read only the latest answer in the open Muse app, and only after your explicit action.</string>
+    <string name="shortcut_open_chat">Open Muse Bridge</string>
+
+    <!-- main screen -->
+    <string name="intro_description">Connects OpenClaw step by step with the Muse app on this phone. This prototype only reads the latest answer, and only after you press the button.</string>
+    <string name="action_add_shortcut">Add to home screen</string>
+    <string name="status_accessibility_unchecked">Accessibility access not checked yet.</string>
+    <string name="action_setup_muse_access">Set up Muse access</string>
+    <string name="action_open_muse">Open Muse</string>
+    <string name="action_read_latest">Read latest Muse answer</string>
+    <string name="label_relay_pairing">Relay pairing (preparation)</string>
+    <string name="status_no_device_id">No device ID created yet.</string>
+    <string name="action_create_identity">Create / show phone identity</string>
+    <string name="action_copy_public_key">Copy public key</string>
+    <string name="action_save_config">Save pairing configuration (encrypted)</string>
+    <string name="label_autostart_switch">Keep running in the background (autostart)</string>
+    <string name="action_start_relay">Start relay connection</string>
+    <string name="action_stop_relay">Stop relay connection</string>
+    <string name="hint_relay_controls">Starting requires manually enabled Muse accessibility and notification permission. Remote prompts are processed only while Muse is in the foreground. Stopping ends the poller.</string>
+    <string name="label_message_to_clowy">Message to Clowy (return channel)</string>
+    <string name="action_send_to_clowy">Send to Clowy</string>
+    <string name="hint_send_to_clowy">Sends the message encrypted through the relay to Clowy. Clowy is woken automatically and answers in the main chat. The relay configuration must be saved; the relay service does not have to run.</string>
+
+    <!-- input hints -->
+    <string name="hint_public_key">Phone public key</string>
+    <string name="hint_relay_url">Relay HTTPS URL</string>
+    <string name="hint_relay_token">Device-specific relay token</string>
+    <string name="hint_openclaw_key">OpenClaw public key</string>
+    <string name="hint_message">What should Clowy know or do?</string>
+
+    <!-- accessibility warning -->
+    <string name="banner_accessibility_title">Muse access service is disabled - the relay cannot run.</string>
+    <string name="banner_accessibility_body">Enable the Muse Bridge accessibility service in Android settings so remote prompts can be read.</string>
+    <string name="action_open_accessibility_settings">Open accessibility settings</string>
+
+    <!-- onboarding -->
+    <string name="dialog_background_title">Run in the background?</string>
+    <string name="dialog_background_message">The app can keep the relay service running in the background (with a visible notification) so requests arrive even when the app is closed. For that, the battery optimization for this app is lifted.\n\nAlternatively the service runs only while the app is open.\n\nNote: some vendors (Xiaomi, Samsung, Huawei) additionally require enabling autostart in their own system settings.</string>
+    <string name="dialog_background_positive">Run in background (recommended)</string>
+    <string name="dialog_background_negative">Only while app is open</string>
+
+    <!-- status messages -->
+    <string name="status_device_id">Device ID: %1$s</string>
+    <string name="status_identity_ready">Phone identity ready. You can pass the public key on for pairing.</string>
+    <string name="status_identity_failed">Could not load identity: %1$s</string>
+    <string name="status_identity_missing">Create the phone identity first.</string>
+    <string name="status_public_key_copied">Public phone key copied to the clipboard.</string>
+    <string name="status_config_saved">Relay configuration saved encrypted on this device. No connection active yet.</string>
+    <string name="status_config_unreadable">Saved relay configuration is unreadable; please set it up again.</string>
+    <string name="status_relay_stopped">Relay stopped.</string>
+    <string name="status_relay_stopped_autostart">Relay stopped and autostart disabled.</string>
+    <string name="status_foreground_only">Relay runs only while Muse Bridge is open.</string>
+    <string name="status_no_config">No relay configuration saved yet - the service starts once you save one.</string>
+    <string name="status_battery_dialog_failed">Could not open the battery optimization dialog. Set the exemption manually in the app settings.</string>
+    <string name="status_launcher_no_shortcut">Your launcher does not support direct home-screen shortcuts. Muse Bridge is available in the app drawer.</string>
+    <string name="status_shortcut_requested">Confirm in the launcher to add Muse Bridge to your home screen.</string>
+    <string name="status_shortcut_failed">Home-screen shortcut could not be requested. Use the button again or open Muse Bridge from the app drawer.</string>
+    <string name="status_sending">Sending message encrypted to Clowy ...</string>
+    <string name="status_message_sent">Message sent to Clowy. Clowy wakes up and answers in the main chat.</string>
+    <string name="status_send_failed">Sending failed: %1$s</string>
+    <string name="status_notification_permission">Notification permission is required to keep the relay service visible.</string>
+    <string name="status_relay_starting">Relay service starting; checking configuration and Muse access.</string>
+    <string name="status_config_missing_send">No relay configuration saved - set one up first.</string>
+    <string name="status_message_empty">Enter a message first.</string>
+    <string name="status_message_invalid">Message empty or too long (max. 8000 characters).</string>
+    <string name="status_muse_closed">Muse was closed or is no longer in the foreground.</string>
+    <string name="status_relay_not_started_permission">Relay service not started: notification permission was not granted.</string>
+
+    <!-- relay service -->
+    <string name="notification_waiting">Relay waiting for encrypted requests</string>
+    <string name="notification_active">Relay active - Muse starts automatically when needed</string>
+    <string name="status_relay_active">Relay active. Waiting for an authorized OpenClaw request.</string>
+    <string name="status_relay_diagnostic">Relay diagnostic: %1$s; retrying.</string>
+    <string name="status_relay_start_failed">Relay start failed: %1$s / %2$s.</string>
+    <string name="status_relay_accessibility_missing">Relay stopped: the Muse accessibility service is not enabled. Enable it in Android settings and start the relay again.</string>
+    <string name="status_answer_returned">Muse answer returned encrypted to OpenClaw.</string>
+    <string name="status_peer_mismatch">Muse diagnostic: PEER_MISMATCH.</string>
+    <string name="status_envelope_rejected">Muse diagnostic: ENVELOPE_REJECTED.</string>
+    <string name="status_request_invalid">Muse diagnostic: REQUEST_INVALID.</string>
+    <string name="status_request_replay">Muse diagnostic: REQUEST_REPLAY.</string>
+    <string name="status_muse_foreground_required">Muse must be open in the foreground.</string>
 </resources>

@@ -26,6 +26,10 @@ The relay is a user-started foreground service (`dataSync`) with a persistent no
 
 On first launch the app asks once whether the relay may keep running in the background; the dialog is not cancelable and its answer is stored in the `onboarding` preferences (`background_choice_done`). Choosing the background option sets the existing auto-start flag, asks for the battery-optimization exemption, and starts the foreground service only if a relay configuration is already saved. Choosing the foreground-only option writes `auto_start = false`; the switch in the main screen keeps mirroring that value.
 
+## Accessibility precondition and status reporting
+
+The relay is unusable without the Muse accessibility service, so the main screen owns that precondition instead of failing quietly: a banner appears whenever `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` does not list `MuseAccessibilityService`, re-evaluated on `onResume` and on every relay status broadcast, with a button that opens the system accessibility settings. `RelayBridgeService` reports the reason it stops through the existing `ACTION_STATUS` broadcast with a fixed English message (accessibility missing, start stage plus failure class) before calling `stopSelf`, so the status line in the app always explains a terminated start.
+
 ## Fail-closed behavior
 
 The client rejects non-HTTPS relay URLs, embedded URL credentials/query values, invalid peer identities, expired or tampered envelopes, wrong peers, replayed requests, malformed requests, UI ambiguity, and unexpected Muse foreground state. Redirects are disabled. HTTP status diagnostics expose only status/error categories; they do not include headers, credentials, response bodies, prompts, or answers.

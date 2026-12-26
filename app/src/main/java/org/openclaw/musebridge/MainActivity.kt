@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private val relayStatuses = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             intent?.getStringExtra(RelayBridgeService.EXTRA_STATUS)?.let(::setStatus)
+            updateAccessibilityWarning()
         }
     }
 
@@ -80,6 +81,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.enableMuseAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.openAccessibilitySettings).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
         findViewById<com.google.android.material.button.MaterialButton>(R.id.openMuse).setOnClickListener {
             packageManager.getLaunchIntentForPackage("com.facebook.aura")?.let { startActivity(it) }
                 ?: findViewById<TextView>(R.id.museBridgeStatus).setText("Muse-App ist nicht installiert.")
@@ -92,21 +96,21 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.createRelayIdentity).setOnClickListener {
             runCatching { identityStore.getOrCreate() }
                 .onSuccess { identity ->
-                    findViewById<TextView>(R.id.relayIdentityId).text = "Geräte-ID: ${identity.id}"
+                    findViewById<TextView>(R.id.relayIdentityId).text = getString(R.string.status_device_id, identity.id)
                     findViewById<EditText>(R.id.phonePublicKey).setText(identity.publicKeyPem())
-                    setStatus("Handy-Identität bereit. Den öffentlichen Schlüssel kannst du für das Pairing weitergeben.")
+                    setStatus(getString(R.string.status_identity_ready))
                 }
-                .onFailure { setStatus("Identität konnte nicht geladen werden: ${it.message}") }
+                .onFailure { setStatus(getString(R.string.status_identity_failed, it.message ?: "unknown")) }
         }
 
         findViewById<com.google.android.material.button.MaterialButton>(R.id.copyPhonePublicKey).setOnClickListener {
             val text = findViewById<EditText>(R.id.phonePublicKey).text.toString().trim()
             if (text.isBlank()) {
-                setStatus("Erzeuge zuerst die Handy-Identität.")
+                setStatus(getString(R.string.status_identity_missing))
             } else {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("Muse Bridge public key", text))
-                setStatus("Öffentlicher Handy-Schlüssel in die Zwischenablage kopiert.")
+                setStatus(getString(R.string.status_public_key_copied))
             }
         }
 
@@ -121,10 +125,10 @@ class MainActivity : AppCompatActivity() {
                     openClawPublicKeyPem = findViewById<EditText>(R.id.openClawPublicKey).text.toString().trim(),
                 )
                 configStore.save(config)
-                findViewById<TextView>(R.id.relayIdentityId).text = "Geräte-ID: ${identity.id}"
+                findViewById<TextView>(R.id.relayIdentityId).text = getString(R.string.status_device_id, identity.id)
             }.onSuccess {
                 findViewById<EditText>(R.id.relayToken).text.clear()
-                setStatus("Relay-Konfiguration verschlüsselt auf dem Gerät gespeichert. Noch keine Verbindung aktiv.")
+                setStatus(getString(R.string.status_config_saved))
             }.onFailure { setStatus("Konfiguration nicht gespeichert: ${it.message}") }
         }
 
@@ -134,10 +138,10 @@ class MainActivity : AppCompatActivity() {
                 findViewById<EditText>(R.id.openClawPublicKey).setText(config.openClawPublicKeyPem)
                 findViewById<EditText>(R.id.relayToken).hint = "Token gespeichert (verdeckt); leer lassen zum Beibehalten"
                 runCatching { identityStore.getOrCreate() }.onSuccess {
-                    findViewById<TextView>(R.id.relayIdentityId).text = "Geräte-ID: ${it.id}"
+                    findViewById<TextView>(R.id.relayIdentityId).text = getString(R.string.status_device_id, it.id)
                 }
             }
-        }.onFailure { setStatus("Gespeicherte Relay-Konfiguration ist nicht lesbar; bitte neu einrichten.") }
+        }.onFailure { setStatus(getString(R.string.status_config_unreadable)) }
 
         findViewById<com.google.android.material.button.MaterialButton>(R.id.startRelayBridge).setOnClickListener {
             startRelayBridge()
@@ -149,7 +153,7 @@ class MainActivity : AppCompatActivity() {
             stopService(Intent(this, RelayBridgeService::class.java))
             autoStartPrefs().edit().putBoolean(AUTO_START_KEY, false).apply()
             findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.autoStartRelay).isChecked = false
-            setStatus("Relay wurde gestoppt.")
+            setStatus(getString(R.string.status_relay_stopped))
         }
 
         val autoStartSwitch = findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.autoStartRelay)
@@ -171,7 +175,7 @@ class MainActivity : AppCompatActivity() {
             requestIgnoreBatteryOptimizations()
         } else {
             stopService(Intent(this, RelayBridgeService::class.java))
-            setStatus("Relay wurde gestoppt und Auto-Start deaktiviert.")
+            setStatus(getString(R.string.status_relay_stopped_autostart))
         }
     }
 
@@ -180,17 +184,11 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(ONBOARDING_PREFS, MODE_PRIVATE)
         if (prefs.getBoolean(ONBOARDING_DONE, false)) return
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Im Hintergrund weiterlaufen?")
-            .setMessage(
-                "Die App kann den Relay-Dienst dauerhaft im Hintergrund halten (mit sichtbarer Benachrichtigung), " +
-                    "damit Anfragen auch bei geschlossener App ankommen. Dafür wird die Akku-Optimierung für die App aufgehoben.\n\n" +
-                    "Alternativ läuft der Dienst nur, solange die App geöffnet ist.\n\n" +
-                    "Hinweis: Bei manchen Herstellern (Xiaomi, Samsung, Huawei) muss zusätzlich der Autostart " +
-                    "in den Hersteller-Einstellungen erlaubt werden."
-            )
+            .setTitle(R.string.dialog_background_title)
+            .setMessage(R.string.dialog_background_message)
             .setCancelable(false)
-            .setPositiveButton("Im Hintergrund (empfohlen)") { _, _ -> applyBackgroundChoice(prefs, true) }
-            .setNegativeButton("Nur bei geöffneter App") { _, _ -> applyBackgroundChoice(prefs, false) }
+            .setPositiveButton(R.string.dialog_background_positive) { _, _ -> applyBackgroundChoice(prefs, true) }
+            .setNegativeButton(R.string.dialog_background_negative) { _, _ -> applyBackgroundChoice(prefs, false) }
             .show()
     }
 
@@ -205,7 +203,7 @@ class MainActivity : AppCompatActivity() {
             requestIgnoreBatteryOptimizations()
             startRelayIfConfigured()
         } else {
-            setStatus("Relay läuft nur, solange Muse Bridge geöffnet ist.")
+            setStatus(getString(R.string.status_foreground_only))
         }
     }
 
@@ -213,7 +211,7 @@ class MainActivity : AppCompatActivity() {
     private fun startRelayIfConfigured() {
         val configured = runCatching { configStore.load() }.getOrNull() != null
         if (!configured) {
-            setStatus("Noch keine Relay-Konfiguration gespeichert – der Dienst startet nach dem Speichern.")
+            setStatus(getString(R.string.status_no_config))
             return
         }
         startRelayBridge()
@@ -230,7 +228,7 @@ class MainActivity : AppCompatActivity() {
             Uri.parse("package:$packageName"),
         )
         runCatching { startActivity(intent) }
-            .onFailure { setStatus("Akku-Ausnahme konnte nicht geöffnet werden. Setze sie manuell in den App-Einstellungen.") }
+            .onFailure { setStatus(getString(R.string.status_battery_dialog_failed)) }
     }
 
     private fun requestHomeScreenShortcut(firstLaunch: Boolean) {
@@ -240,7 +238,7 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(HOME_SHORTCUT_PREFS, MODE_PRIVATE)
         if (firstLaunch && prefs.getBoolean(HOME_SHORTCUT_PROMPTED, false)) return
         if (!manager.isRequestPinShortcutSupported) {
-            setStatus("Der Launcher unterstützt keine direkte Homescreen-Verknüpfung. Du findest Muse Bridge in der App-Übersicht.")
+            setStatus(getString(R.string.status_launcher_no_shortcut))
             if (firstLaunch) prefs.edit().putBoolean(HOME_SHORTCUT_PROMPTED, true).apply()
             return
         }
@@ -254,24 +252,24 @@ class MainActivity : AppCompatActivity() {
         val requested = runCatching { manager.requestPinShortcut(shortcut, null) }.getOrDefault(false)
         if (firstLaunch) prefs.edit().putBoolean(HOME_SHORTCUT_PROMPTED, true).apply()
         setStatus(
-            if (requested) "Bitte bestätige im Launcher, Muse Bridge zum Startbildschirm hinzuzufügen."
-            else "Homescreen-Verknüpfung konnte nicht angefragt werden. Nutze den Knopf erneut oder öffne Muse Bridge aus der App-Übersicht."
+            if (requested) getString(R.string.status_shortcut_requested)
+            else getString(R.string.status_shortcut_failed)
         )
     }
 
     private fun sendMessageToClowy() {
         val text = findViewById<EditText>(R.id.messageToClowy).text.toString().trim()
         if (text.isEmpty()) {
-            setStatus("Bitte erst eine Nachricht eingeben.")
+            setStatus(getString(R.string.status_message_empty))
             return
         }
-        setStatus("Nachricht wird verschlüsselt an Clowy gesendet …")
+        setStatus(getString(R.string.status_sending))
         ClowyOutbox(this).send(text) { result ->
             runOnUiThread {
                 result.onSuccess {
                     findViewById<EditText>(R.id.messageToClowy).text.clear()
-                    setStatus("Nachricht an Clowy gesendet. Clowy wird geweckt und antwortet im Haupt-Chat.")
-                }.onFailure { setStatus("Senden fehlgeschlagen: ${it.message}") }
+                    setStatus(getString(R.string.status_message_sent))
+                }.onFailure { setStatus(getString(R.string.status_send_failed, it.message ?: "unknown")) }
             }
         }
     }
@@ -281,11 +279,11 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), RELAY_NOTIFICATION_PERMISSION_REQUEST)
-            setStatus("Benachrichtigungsfreigabe wird benötigt, damit der laufende Relay-Dienst sichtbar bleibt.")
+            setStatus(getString(R.string.status_notification_permission))
             return
         }
         ContextCompat.startForegroundService(this, Intent(this, RelayBridgeService::class.java))
-        setStatus("Relay-Dienst startet; Konfiguration und Muse-Zugriff werden geprüft.")
+        setStatus(getString(R.string.status_relay_starting))
     }
 
     @Deprecated("Use platform permission flow for this minSdk-compatible Activity")
@@ -293,11 +291,28 @@ class MainActivity : AppCompatActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != RELAY_NOTIFICATION_PERMISSION_REQUEST) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startRelayBridge()
-        else setStatus("Relay-Dienst nicht gestartet: Benachrichtigungsfreigabe wurde nicht erteilt.")
+        else setStatus(getString(R.string.status_relay_not_started_permission))
     }
 
     private fun setStatus(text: String) {
         findViewById<TextView>(R.id.museBridgeStatus).text = text
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateAccessibilityWarning()
+    }
+
+    /** The relay cannot work without the accessibility service, so keep it visible. */
+    private fun updateAccessibilityWarning() {
+        val banner = findViewById<View>(R.id.accessibilityWarning)
+        banner.visibility = if (museAccessibilityEnabled()) View.GONE else View.VISIBLE
+    }
+
+    private fun museAccessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        val expected = "$packageName/${MuseAccessibilityService::class.java.name}"
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
 
     override fun onDestroy() {

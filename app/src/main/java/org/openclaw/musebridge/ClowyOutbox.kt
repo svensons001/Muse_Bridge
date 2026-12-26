@@ -16,12 +16,12 @@ class ClowyOutbox(context: Context) {
     fun send(text: String, onResult: (Result<Unit>) -> Unit) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || trimmed.length > 8000) {
-            onResult(Result.failure(IllegalArgumentException("Nachricht leer oder zu lang (max. 8000 Zeichen).")))
+            onResult(Result.failure(IllegalArgumentException(appContext.getString(R.string.status_message_invalid))))
             return
         }
         val config = runCatching { configStore.load() }.getOrNull()
         if (config == null) {
-            onResult(Result.failure(IllegalStateException("Keine Relay-Konfiguration gespeichert – bitte zuerst einrichten.")))
+            onResult(Result.failure(IllegalStateException(appContext.getString(R.string.status_config_missing_send))))
             return
         }
         Thread {

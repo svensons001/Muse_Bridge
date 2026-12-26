@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -33,6 +34,8 @@ class MainActivity : AppCompatActivity() {
         private const val HOME_SHORTCUT_PROMPTED = "first_launch_prompted"
         internal const val AUTO_START_PREFS = "relay_autostart"
         internal const val AUTO_START_KEY = "auto_start"
+        private const val ONBOARDING_PREFS = "onboarding"
+        private const val ONBOARDING_DONE = "background_choice_done"
     }
 
     private val relayStatuses = object : BroadcastReceiver() {
@@ -151,22 +154,69 @@ class MainActivity : AppCompatActivity() {
 
         val autoStartSwitch = findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.autoStartRelay)
         autoStartSwitch.isChecked = autoStartPrefs().getBoolean(AUTO_START_KEY, false)
-        autoStartSwitch.setOnCheckedChangeListener { _, checked ->
-            autoStartPrefs().edit().putBoolean(AUTO_START_KEY, checked).apply()
-            if (checked) {
-                startRelayBridge()
-                requestIgnoreBatteryOptimizations()
-            } else {
-                stopService(Intent(this, RelayBridgeService::class.java))
-                setStatus("Relay wurde gestoppt und Auto-Start deaktiviert.")
-            }
-        }
+        autoStartSwitch.setOnCheckedChangeListener(autoStartListener)
 
         registerReceiver(museResults, IntentFilter(MuseAccessibilityService.ACTION_RESULT), Context.RECEIVER_NOT_EXPORTED)
         registerReceiver(clowyForwards, IntentFilter(MuseAccessibilityService.ACTION_CLOWY_FORWARDED), Context.RECEIVER_NOT_EXPORTED)
         requestHomeScreenShortcut(firstLaunch = true)
         registerReceiver(relayStatuses, IntentFilter(RelayBridgeService.ACTION_STATUS), Context.RECEIVER_NOT_EXPORTED)
         if (autoStartPrefs().getBoolean(AUTO_START_KEY, false)) startRelayBridge()
+        showOnboardingIfNeeded()
+    }
+
+    private val autoStartListener = android.widget.CompoundButton.OnCheckedChangeListener { _, checked ->
+        autoStartPrefs().edit().putBoolean(AUTO_START_KEY, checked).apply()
+        if (checked) {
+            startRelayBridge()
+            requestIgnoreBatteryOptimizations()
+        } else {
+            stopService(Intent(this, RelayBridgeService::class.java))
+            setStatus("Relay wurde gestoppt und Auto-Start deaktiviert.")
+        }
+    }
+
+    /** One-time first-start choice: keep polling in the background or only while the app is open. */
+    private fun showOnboardingIfNeeded() {
+        val prefs = getSharedPreferences(ONBOARDING_PREFS, MODE_PRIVATE)
+        if (prefs.getBoolean(ONBOARDING_DONE, false)) return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Im Hintergrund weiterlaufen?")
+            .setMessage(
+                "Die App kann den Relay-Dienst dauerhaft im Hintergrund halten (mit sichtbarer Benachrichtigung), " +
+                    "damit Anfragen auch bei geschlossener App ankommen. Dafür wird die Akku-Optimierung für die App aufgehoben.\n\n" +
+                    "Alternativ läuft der Dienst nur, solange die App geöffnet ist.\n\n" +
+                    "Hinweis: Bei manchen Herstellern (Xiaomi, Samsung, Huawei) muss zusätzlich der Autostart " +
+                    "in den Hersteller-Einstellungen erlaubt werden."
+            )
+            .setCancelable(false)
+            .setPositiveButton("Im Hintergrund weiterlaufen (empfohlen)") { _, _ -> applyBackgroundChoice(prefs, true) }
+            .setNegativeButton("Nur wenn ich die App öffne") { _, _ -> applyBackgroundChoice(prefs, false) }
+            .show()
+    }
+
+    private fun applyBackgroundChoice(prefs: SharedPreferences, background: Boolean) {
+        prefs.edit().putBoolean(ONBOARDING_DONE, true).apply()
+        autoStartPrefs().edit().putBoolean(AUTO_START_KEY, background).apply()
+        val autoStartSwitch = findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.autoStartRelay)
+        autoStartSwitch.setOnCheckedChangeListener(null)
+        autoStartSwitch.isChecked = background
+        autoStartSwitch.setOnCheckedChangeListener(autoStartListener)
+        if (background) {
+            requestIgnoreBatteryOptimizations()
+            startRelayIfConfigured()
+        } else {
+            setStatus("Relay läuft nur, solange Muse Bridge geöffnet ist.")
+        }
+    }
+
+    /** Starts the foreground service only when a relay configuration already exists. */
+    private fun startRelayIfConfigured() {
+        val configured = runCatching { configStore.load() }.getOrNull() != null
+        if (!configured) {
+            setStatus("Noch keine Relay-Konfiguration gespeichert – der Dienst startet nach dem Speichern.")
+            return
+        }
+        startRelayBridge()
     }
 
     private fun autoStartPrefs() = getSharedPreferences(AUTO_START_PREFS, MODE_PRIVATE)

@@ -86,10 +86,10 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<com.google.android.material.button.MaterialButton>(R.id.openMuse).setOnClickListener {
             packageManager.getLaunchIntentForPackage("com.facebook.aura")?.let { startActivity(it) }
-                ?: findViewById<TextView>(R.id.museBridgeStatus).setText("Muse-App ist nicht installiert.")
+                ?: findViewById<TextView>(R.id.museBridgeStatus).setText(R.string.status_muse_missing)
         }
         findViewById<com.google.android.material.button.MaterialButton>(R.id.readMuseAnswer).setOnClickListener {
-            findViewById<TextView>(R.id.museBridgeStatus).text = "Muse-Antwort wird nach deiner Aktion gelesen …"
+            findViewById<TextView>(R.id.museBridgeStatus).text = getString(R.string.status_reading_answer)
             sendBroadcast(Intent(MuseAccessibilityService.ACTION_READ_LATEST).setPackage(packageName))
         }
 
@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
             }.onSuccess {
                 findViewById<EditText>(R.id.relayToken).text.clear()
                 setStatus(getString(R.string.status_config_saved))
-            }.onFailure { setStatus("Konfiguration nicht gespeichert: ${it.message}") }
+            }.onFailure { setStatus(getString(R.string.status_config_save_failed, it.message ?: "unknown")) }
         }
 
         runCatching { configStore.load() }.onSuccess { config ->

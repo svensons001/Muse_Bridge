@@ -31,6 +31,6 @@ class BridgeUiDriverTest {
         device.pressBack()
         val save = device.wait(Until.findObject(By.res(pkg, "saveRelayConfig")), 10_000) ?: error("Save button missing")
         save.click()
-        check(device.wait(Until.hasObject(By.textContains("verschlüsselt auf dem Gerät gespeichert")), 10_000))
+        check(device.wait(Until.hasObject(By.textContains("saved encrypted on this device")), 10_000))
     }
 }

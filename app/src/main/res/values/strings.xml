@@ -64,6 +64,9 @@
     <string name="status_notification_permission">Notification permission is required to keep the relay service visible.</string>
     <string name="status_relay_starting">Relay service starting; checking configuration and Muse access.</string>
     <string name="status_config_missing_send">No relay configuration saved - set one up first.</string>
+    <string name="status_muse_missing">Muse app is not installed.</string>
+    <string name="status_reading_answer">Reading the Muse answer after your action ...</string>
+    <string name="status_config_save_failed">Configuration not saved: %1$s</string>
     <string name="status_message_empty">Enter a message first.</string>
     <string name="status_message_invalid">Message empty or too long (max. 8000 characters).</string>
     <string name="status_muse_closed">Muse was closed or is no longer in the foreground.</string>

@@ -28,6 +28,8 @@ Do not put real relay tokens, private keys, production URLs, or phone identities
 
 Minimum Android version: 10 (API 29). The current build targets API 35.
 
+The relay runs as a foreground service with a persistent notification and is restarted by the system after a low-memory kill (`START_STICKY`). After a reboot the service only comes back if the user enabled **"Im Hintergrund weiterlaufen (Autostart)"** in the app; the boot receiver reads that switch and starts nothing by default. Turning the switch on also opens the Android battery-optimization dialog once, because vendor power management otherwise suspends background polling. Both the auto-start switch and the battery exemption are explicit user decisions, not defaults.
+
 ## Installation
 
 See [INSTALL.md](INSTALL.md) for the full device installation guide (APK, accessibility service, relay pairing, auto-start).

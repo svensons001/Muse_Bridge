@@ -18,6 +18,10 @@
 5. The Accessibility service proceeds only while Muse is foregrounded and the composer/send controls match the expected UI. It reads only the latest response view.
 6. The answer is returned as an encrypted, signed envelope. The relay cannot read the prompt or answer.
 
+## Process lifetime
+
+The relay is a user-started foreground service (`dataSync`) with a persistent notification; it keeps polling while Muse Bridge is in the background or the screen is off. `onStartCommand` returns `START_STICKY`, so Android recreates the service after a low-memory kill, while the existing fail-closed start path (`stopSelf` without notification permission or with startup disallowed) is unchanged. A `BootReceiver` listens for `BOOT_COMPLETED` and starts the service only when the user enabled the auto-start switch in the app (default off); `LOCKED_BOOT_COMPLETED` is received but ignored because the encrypted relay configuration is not readable before the first unlock. Enabling auto-start also asks once for the battery-optimization exemption, since vendor power managers otherwise suspend background work.
+
 ## Fail-closed behavior
 
 The client rejects non-HTTPS relay URLs, embedded URL credentials/query values, invalid peer identities, expired or tampered envelopes, wrong peers, replayed requests, malformed requests, UI ambiguity, and unexpected Muse foreground state. Redirects are disabled. HTTP status diagnostics expose only status/error categories; they do not include headers, credentials, response bodies, prompts, or answers.

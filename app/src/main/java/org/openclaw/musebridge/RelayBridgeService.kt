@@ -88,7 +88,8 @@ class RelayBridgeService : Service() {
             return START_NOT_STICKY
         }
         if (!stopping.get() && workerStarted.compareAndSet(false, true)) worker.execute { runBridge() }
-        return START_NOT_STICKY
+        // Ask the system to recreate the service after a low-memory kill.
+        return START_STICKY
     }
 
     private fun runBridge() {

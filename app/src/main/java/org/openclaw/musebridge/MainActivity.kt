@@ -11,8 +11,10 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.Manifest
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.EditText
@@ -29,8 +31,8 @@ class MainActivity : AppCompatActivity() {
         private const val HOME_SHORTCUT_ID = "muse-bridge-home"
         private const val HOME_SHORTCUT_PREFS = "launcher_shortcut"
         private const val HOME_SHORTCUT_PROMPTED = "first_launch_prompted"
-        private const val AUTO_START_PREFS = "relay_autostart"
-        private const val AUTO_START_KEY = "auto_start"
+        internal const val AUTO_START_PREFS = "relay_autostart"
+        internal const val AUTO_START_KEY = "auto_start"
     }
 
     private val relayStatuses = object : BroadcastReceiver() {
@@ -153,6 +155,7 @@ class MainActivity : AppCompatActivity() {
             autoStartPrefs().edit().putBoolean(AUTO_START_KEY, checked).apply()
             if (checked) {
                 startRelayBridge()
+                requestIgnoreBatteryOptimizations()
             } else {
                 stopService(Intent(this, RelayBridgeService::class.java))
                 setStatus("Relay wurde gestoppt und Auto-Start deaktiviert.")
@@ -167,6 +170,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun autoStartPrefs() = getSharedPreferences(AUTO_START_PREFS, MODE_PRIVATE)
+
+    /** Asks once for the battery-optimization exemption so the relay survives idle/doze. */
+    private fun requestIgnoreBatteryOptimizations() {
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (power.isIgnoringBatteryOptimizations(packageName)) return
+        val intent = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:$packageName"),
+        )
+        runCatching { startActivity(intent) }
+            .onFailure { setStatus("Akku-Ausnahme konnte nicht geöffnet werden. Setze sie manuell in den App-Einstellungen.") }
+    }
 
     private fun requestHomeScreenShortcut(firstLaunch: Boolean) {
         val manager = getSystemService(ShortcutManager::class.java) ?: return

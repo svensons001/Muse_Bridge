@@ -189,8 +189,8 @@ class MainActivity : AppCompatActivity() {
                     "in den Hersteller-Einstellungen erlaubt werden."
             )
             .setCancelable(false)
-            .setPositiveButton("Im Hintergrund weiterlaufen (empfohlen)") { _, _ -> applyBackgroundChoice(prefs, true) }
-            .setNegativeButton("Nur wenn ich die App öffne") { _, _ -> applyBackgroundChoice(prefs, false) }
+            .setPositiveButton("Im Hintergrund (empfohlen)") { _, _ -> applyBackgroundChoice(prefs, true) }
+            .setNegativeButton("Nur bei geöffneter App") { _, _ -> applyBackgroundChoice(prefs, false) }
             .show()
     }
 

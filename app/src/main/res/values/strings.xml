@@ -19,7 +19,7 @@
     <string name="label_autostart_switch">Keep running in the background (autostart)</string>
     <string name="action_start_relay">Start relay connection</string>
     <string name="action_stop_relay">Stop relay connection</string>
-    <string name="hint_relay_controls">Starting requires manually enabled Muse accessibility and notification permission. Remote prompts are processed only while Muse is in the foreground. Stopping ends the poller.</string>
+    <string name="hint_relay_controls">Starting requires manually enabled Muse accessibility and notification permission. Remote prompts are processed only while Muse is in the foreground. Stopping ends the poller. On Xiaomi/MIUI also enable Autostart and lock the app in the recents screen, otherwise the system kills the relay when you swipe it away.</string>
     <string name="label_message_to_clowy">Message to Clowy (return channel)</string>
     <string name="action_send_to_clowy">Send to Clowy</string>
     <string name="hint_send_to_clowy">Sends the message encrypted through the relay to Clowy. Clowy is woken automatically and answers in the main chat. The relay configuration must be saved; the relay service does not have to run.</string>
@@ -38,7 +38,7 @@
 
     <!-- onboarding -->
     <string name="dialog_background_title">Run in the background?</string>
-    <string name="dialog_background_message">The app can keep the relay service running in the background (with a visible notification) so requests arrive even when the app is closed. For that, the battery optimization for this app is lifted.\n\nAlternatively the service runs only while the app is open.\n\nNote: some vendors (Xiaomi, Samsung, Huawei) additionally require enabling autostart in their own system settings.</string>
+    <string name="dialog_background_message">The app can keep the relay service running in the background (with a visible notification) so requests arrive even when the app is closed. For that, the battery optimization for this app is lifted.\n\nAlternatively the service runs only while the app is open.\n\nNote: some vendors (Xiaomi, Samsung, Huawei) additionally require enabling autostart in their own system settings. On Xiaomi/MIUI also enable Autostart and lock the app in the recents screen, otherwise the system kills the relay when you swipe it away.</string>
     <string name="dialog_background_positive">Run in background (recommended)</string>
     <string name="dialog_background_negative">Only while app is open</string>
 

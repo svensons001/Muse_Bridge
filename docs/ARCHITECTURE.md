@@ -30,6 +30,10 @@ On first launch the app asks once whether the relay may keep running in the back
 
 The relay is unusable without the Muse accessibility service, so the main screen owns that precondition instead of failing quietly: a banner appears whenever `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` does not list `MuseAccessibilityService`, re-evaluated on `onResume` and on every relay status broadcast, with a button that opens the system accessibility settings. `RelayBridgeService` reports the reason it stops through the existing `ACTION_STATUS` broadcast with a fixed English message (accessibility missing, start stage plus failure class) before calling `stopSelf`, so the status line in the app always explains a terminated start.
 
+## Restart after the task is removed
+
+`RelayBridgeService` overrides `onTaskRemoved`: when the auto-start preference is enabled it schedules a `JobScheduler` job with a ~3 s override deadline (`setPersisted(true)`, no constraints) and, as a fallback, an `AlarmManager` alarm (`setExactAndAllowWhileIdle` when exact alarms are permitted, otherwise `setAndAllowWhileIdle`). Both entry points only call `startForegroundService` after re-checking the preference, and both catch `ForegroundServiceStartNotAllowedException` on API 31+. The service is declared `stopWithTask="false"`; `onDestroy` stays cleanup-only and never restarts anything. This exists because MIUI and similar ROMs kill the process when the app is swiped from recents, so `START_STICKY` alone is not enough; on those ROMs the user still has to enable autostart and lock the app in the recents screen.
+
 ## Fail-closed behavior
 
 The client rejects non-HTTPS relay URLs, embedded URL credentials/query values, invalid peer identities, expired or tampered envelopes, wrong peers, replayed requests, malformed requests, UI ambiguity, and unexpected Muse foreground state. Redirects are disabled. HTTP status diagnostics expose only status/error categories; they do not include headers, credentials, response bodies, prompts, or answers.

@@ -92,6 +92,15 @@ class RelayBridgeService : Service() {
         return START_STICKY
     }
 
+    /**
+     * Swiping the app out of recents removes the task and MIUI kills the process, so
+     * START_STICKY never fires. Schedule a quick restart instead of restarting in onDestroy.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (RelayRestartScheduler.autoStartEnabled(this)) RelayRestartScheduler.schedule(applicationContext)
+        super.onTaskRemoved(rootIntent)
+    }
+
     private fun runBridge() {
         var stage = "ACCESSIBILITY"
         try {
